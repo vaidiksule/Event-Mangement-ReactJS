@@ -1,0 +1,146 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openDb } from '../src/db.js';
+import { createApp } from '../src/app.js';
+
+const R = (n) => n * 100;
+
+async function boot(todayValue = '2025-03-10') {
+  const db = openDb(':memory:');
+  const clock = { today: todayValue };
+  const app = createApp(db, { today: () => clock.today, serveClient: false });
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  let token = null;
+  const call = async (method, url, body) => {
+    const res = await fetch(base + url, {
+      method,
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { /* not json */ }
+    return { status: res.status, body: json };
+  };
+  return { db, clock, call, setToken: (t) => (token = t), close: () => server.close() };
+}
+
+test('API requires a PIN and a session', async () => {
+  const t = await boot();
+  try {
+    assert.equal((await t.call('GET', '/people')).status, 401);
+    assert.equal((await t.call('GET', '/auth/status')).body.pinSet, false);
+    assert.equal((await t.call('POST', '/auth/setup', { pin: 'abc' })).status, 400);
+    const setup = await t.call('POST', '/auth/setup', { pin: '4321' });
+    assert.equal(setup.status, 200);
+    assert.equal((await t.call('POST', '/auth/setup', { pin: '1111' })).status, 403);
+    assert.equal((await t.call('POST', '/auth/login', { pin: '0000' })).status, 401);
+    t.setToken(setup.body.token);
+    assert.equal((await t.call('GET', '/people')).status, 200);
+  } finally { t.close(); }
+});
+
+test('lending flow: loan, automatic interest, part payment, penalty, edit, void', async () => {
+  const t = await boot('2025-03-10');
+  try {
+    t.setToken((await t.call('POST', '/auth/setup', { pin: '4321' })).body.token);
+    const person = (await t.call('POST', '/people', { name: 'Ramesh' })).body;
+    assert.equal((await t.call('POST', '/people', { name: 'ramesh' })).status, 409);
+
+    const created = await t.call('POST', '/loans', {
+      person_id: person.id, direction: 'lent', start_date: '2025-01-05', amount: R(100000),
+      rate_percent: 3, rate_period: 'month', expected_monthly: R(3000), penalty_type: 'fixed', penalty_value: R(200),
+    });
+    assert.equal(created.status, 201);
+    const loanId = created.body.id;
+    // Cycles ending Feb 5 and Mar 5 -> two interest charges, and two penalties since nothing was paid.
+    assert.equal(created.body.summary.interestDue, R(6000));
+    assert.equal(created.body.summary.penaltyDue, R(400));
+    assert.equal(created.body.summary.overdue, true);
+    assert.equal(created.body.summary.nextDueDate, '2025-04-05');
+
+    // Back-dated part payment in February removes that month's penalty (3000 paid >= 3000 expected).
+    const pay = await t.call('POST', '/entries', { kind: 'payment', loan_id: loanId, date: '2025-02-01', amount: R(3000) });
+    assert.equal(pay.status, 201);
+    let loan = (await t.call('GET', `/loans/${loanId}`)).body;
+    assert.equal(loan.summary.penaltyDue, R(200)); // only March's remains
+    // Allocation order is penalty, interest, principal: Feb payment arrived before any interest/penalty, so principal drops.
+    assert.equal(loan.summary.principal, R(100000 - 3000));
+
+    // Editing an automatic charge locks it; recalculating restores it.
+    const penalty = loan.rows.find((r) => r.kind === 'penalty');
+    assert.ok(penalty);
+    await t.call('PATCH', `/entries/${penalty.id}`, { amount: R(50) });
+    loan = (await t.call('GET', `/loans/${loanId}`)).body;
+    assert.equal(loan.summary.penaltyDue, R(50));
+    loan = (await t.call('POST', `/loans/${loanId}/recalculate`)).body;
+    assert.equal(loan.summary.penaltyDue, R(200));
+
+    // Voiding an automatic charge keeps it removed.
+    const penalty2 = loan.rows.find((r) => r.kind === 'penalty');
+    await t.call('DELETE', `/entries/${penalty2.id}`);
+    loan = (await t.call('GET', `/loans/${loanId}`)).body;
+    assert.equal(loan.summary.penaltyDue, 0);
+    assert.equal((await t.call('POST', '/close')).status, 200);
+    loan = (await t.call('GET', `/loans/${loanId}`)).body;
+    assert.equal(loan.summary.penaltyDue, 0);
+  } finally { t.close(); }
+});
+
+test('changing loan terms does not rewrite earlier months', async () => {
+  const t = await boot('2025-03-10');
+  try {
+    t.setToken((await t.call('POST', '/auth/setup', { pin: '4321' })).body.token);
+    const person = (await t.call('POST', '/people', { name: 'Sita' })).body;
+    const loan = (await t.call('POST', '/loans', { person_id: person.id, direction: 'lent', start_date: '2025-01-05', amount: R(100000), rate_percent: 3 })).body;
+    assert.equal(loan.summary.interestDue, R(6000));
+    const changed = (await t.call('PATCH', `/loans/${loan.id}`, { rate_percent: 2 })).body;
+    assert.equal(changed.summary.interestDue, R(6000)); // history kept at 3%
+    t.clock.today = '2025-04-10';
+    const later = (await t.call('GET', `/loans/${loan.id}`)).body;
+    assert.equal(later.summary.interestDue, R(6000) + R(2000)); // April cycle at 2%
+  } finally { t.close(); }
+});
+
+test('expenses, borrowed money, dashboard and register', async () => {
+  const t = await boot('2025-03-10');
+  try {
+    t.setToken((await t.call('POST', '/auth/setup', { pin: '4321' })).body.token);
+    await t.call('POST', '/entries', { kind: 'expense', date: '2025-03-02', amount: R(1800), category: 'Hotel & Eating out', note: 'Dinner' });
+    await t.call('POST', '/entries', { kind: 'expense', date: '2025-03-04', amount: R(500), category: 'Food & Groceries' });
+    const lender = (await t.call('POST', '/people', { name: 'Uncle' })).body;
+    const borrowed = (await t.call('POST', '/loans', { person_id: lender.id, direction: 'borrowed', start_date: '2025-02-01', amount: R(50000), rate_percent: 1 })).body;
+    assert.equal(borrowed.summary.interestDue, R(500));
+    const borrower = (await t.call('POST', '/people', { name: 'Mohan' })).body;
+    const lent = (await t.call('POST', '/loans', { person_id: borrower.id, direction: 'lent', start_date: '2025-02-10', amount: R(20000), rate_percent: 3 })).body;
+    await t.call('POST', '/entries', { kind: 'payment', loan_id: lent.id, date: '2025-03-10', amount: R(1000) });
+
+    const d = (await t.call('GET', '/dashboard?month=2025-03')).body;
+    assert.equal(d.totals.lentPrincipal, R(19600));
+    assert.equal(d.totals.borrowedPrincipal, R(50000));
+    assert.equal(d.thisMonth.expenses, R(2300));
+    assert.equal(d.thisMonth.interestReceived, R(600)); // interest is posted first on the due date; the 1000 settles 600 interest, 400 to principal
+    assert.equal(d.thisMonth.in, R(1000));
+    assert.equal(d.byCategory[0].category, 'Hotel & Eating out');
+    assert.equal(d.trend.length, 6);
+
+    const reg = (await t.call('GET', '/register?month=2025-03')).body;
+    const mohan = reg.rows.find((r) => r.person === 'Mohan');
+    assert.equal(mohan.paid, R(1000));
+    assert.equal(mohan.closing, mohan.opening + mohan.interest + mohan.penalty + mohan.disbursed - mohan.paid - mohan.waived);
+  } finally { t.close(); }
+});
+
+test('validation rejects bad input', async () => {
+  const t = await boot();
+  try {
+    t.setToken((await t.call('POST', '/auth/setup', { pin: '4321' })).body.token);
+    assert.equal((await t.call('POST', '/entries', { kind: 'expense', date: '2025-13-40', amount: 100 })).status, 400);
+    assert.equal((await t.call('POST', '/entries', { kind: 'expense', date: '2025-03-01', amount: -5 })).status, 400);
+    assert.equal((await t.call('POST', '/entries', { kind: 'payment', date: '2025-03-01', amount: 100 })).status, 400);
+    assert.equal((await t.call('POST', '/loans', { person_id: 999, direction: 'lent', start_date: '2025-03-01', amount: 100 })).status, 400);
+  } finally { t.close(); }
+});

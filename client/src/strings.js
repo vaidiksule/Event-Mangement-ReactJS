@@ -1,0 +1,136 @@
+// All user-facing text. Every key must exist in both languages (checked by `npm run check-strings`).
+export const STRINGS = {
+  en: {
+    loading: 'Loading…', retry: 'Try again', err_generic: 'Something went wrong. Please try again.',
+    err_offline: 'Cannot reach the Sule Khaata server. Is the laptop on and on the same Wi-Fi?',
+    save: 'Save', saved: 'Saved', edit: 'Edit', delete: 'Delete', search: 'Search', choose: 'Choose…', optional: 'Optional',
+    name: 'Name', phone: 'Phone', notes: 'Notes', note: 'Note', date: 'Date', amount: 'Amount', category: 'Category',
+    total: 'Total', today: 'today', in_days: 'in {n} days', enter_amount: 'Please enter an amount.',
+    amount_words: '₹ {v}',
+
+    nav_home: 'Home', nav_people: 'People', nav_add: 'Add', nav_expenses: 'Expenses', nav_reports: 'Reports', nav_settings: 'Settings',
+
+    login_intro: 'Enter your PIN to open the khaata.', setup_intro: 'Choose a 4 to 8 digit PIN. Only people who know it can open the khaata.',
+    set_pin: 'Set PIN and start', unlock: 'Open', pin_repeat: 'Repeat PIN', pin_mismatch: 'The two PINs do not match.',
+    pin_wrong: 'Wrong PIN.', pin_locked: 'Too many wrong tries. Wait {s} seconds.', pin_format: 'PIN must be 4 to 8 digits.', pin_changed: 'PIN changed.',
+
+    to_collect: 'To collect', we_owe: 'We owe', interest_due: 'Interest & penalty due', spent_this_month: 'Spent this month',
+    people_count: 'Loans running: {n}', overdue_count: '{n} overdue', overdue_title: 'Overdue', upcoming_title: 'Coming up',
+    last_paid: 'Last paid {d}', never_paid: 'Has not paid yet', they_pay: 'They pay', we_pay: 'We pay',
+    today_entries: "Today's entries", nothing_today: 'Nothing written today yet.',
+
+    t_receive: 'Payment received', t_lend: 'Money lent', t_expense: 'Expense', t_repay: 'We paid back', t_borrow: 'Money borrowed', t_income: 'Other income',
+    k_expense: 'Expense', k_income: 'Income', k_disbursement: 'Money given', k_interest: 'Interest', k_penalty: 'Penalty', k_payment: 'Payment', k_waiver: 'Waived',
+    k_received_from: 'Received from {who}', k_paid_to: 'Paid to {who}', k_lent_to: 'Lent to {who}', k_borrowed_from: 'Borrowed from {who}',
+
+    new_person: 'New person', edit_person: 'Edit person', person: 'Person', person_exists: 'Someone with this name already exists.',
+    no_people: 'No people yet. Tap ＋ to add the first one.', no_match: 'No match.', no_loans: 'No loans', settled: 'Settled', overdue: 'Overdue',
+    owes_you: 'owes you {v}', you_owe: 'you owe {v}', archive_person: 'Remove from list', confirm_archive: 'Remove this person from the list? Their records are kept.',
+    loans: 'Loans', loan: 'Loan', we_lent: 'We lent', we_borrowed: 'We borrowed', since: 'since {d}', next_due: 'next {d}', dues: '{v} due', closed: 'Closed',
+    pick_person: 'Please choose a person.', pick_loan: 'Please choose which loan.', currently: 'Currently {v}',
+    saved_payment: '{who}: received {v}. Balance now {left}.', saved_loan: 'Loan of {v} recorded.', saved_expense: 'Expense of {v} saved.',
+
+    principal: 'Principal', interest_only: 'Interest due', penalty_due: 'Penalty due', advance: 'Paid in advance: {v}', advance_short: 'advance',
+    add_more: 'Add more money', add_more_lent: 'Lend more', add_more_borrowed: 'Borrow more', add_penalty: 'Add penalty', add_waiver: 'Waive amount',
+    ledger: 'Ledger', details: 'Details', charged: 'Charged', paid: 'Paid', balance: 'Balance',
+    auto_hint: 'added automatically each month. Tap any line to edit.',
+    system_edit_hint: 'This was added automatically. If you change or delete it, it will stay as you set it.',
+    confirm_delete: 'Delete this entry?', confirm_recalc: 'Recalculate every automatic charge from the current terms? Charges you edited will be reset.',
+
+    terms: 'Terms', terms_note: 'Changes apply from now on. Months already charged stay as they are.',
+    rate: 'Interest rate', per_month: 'per month', per_year: 'per year', interest_kind: 'Type of interest',
+    simple: 'Simple', compound: 'Compound', simple_hint: 'Interest only on the principal.', compound_hint: 'Unpaid interest also earns interest.',
+    basis: 'Interest counted on', basis_start: 'Balance at month start', basis_daily: 'Day by day',
+    basis_start_hint: 'A full month of interest on the balance at the start of that month.', basis_daily_hint: 'Interest follows the balance each day, so repayments in the middle of a month count from that day.',
+    expected_monthly: 'Agreed monthly payment', expected_hint: 'Used to find a shortfall. If empty, the monthly interest is the amount expected.',
+    penalty: 'Penalty', penalty_none: 'No penalty', penalty_manual: 'I will add it myself', penalty_fixed: 'Fixed amount on a short payment', penalty_percent: 'Percent of the shortfall',
+    penalty_hint_none: 'Nothing is charged for short payments.', penalty_hint_manual: 'Nothing is added automatically. Use "Add penalty" on the loan.',
+    penalty_hint_fixed: 'This amount is added when less than the agreed amount is paid in a month.', penalty_hint_percent: 'This percent of the unpaid amount is added each month.',
+    penalty_amount: 'Penalty amount (₹)', penalty_pct: 'Penalty (%)', grace_days: 'Grace days', grace_hint: 'Days after the due date before a penalty is added.',
+    allocation: 'A payment goes first to', allocation_hint: 'Decides which part is reduced when someone pays.',
+    alloc_pip: 'Penalty, then interest, then principal', alloc_ipp: 'Interest, then penalty, then principal', alloc_ip: 'Interest, then principal, then penalty', alloc_principal_first: 'Principal first',
+    recalculate: 'Recalculate from these terms', close_loan: 'Mark loan as closed', reopen_loan: 'Reopen loan',
+
+    total_spent: 'Total spent', all_categories: 'All categories', no_expenses: 'No expenses this month.',
+    money_in: 'Money in', money_out: 'Money out', net: 'Left over', interest_received: 'Interest received', penalty_received: 'Penalty received',
+    where_money_went: 'Where the money went', where_money_came: 'Where the money came from',
+    lent_out_m: 'Lent to people', repaid_m: 'Paid back to lenders', expenses_m: 'Household expenses',
+    principal_back: 'Principal returned', borrowed_m: 'Borrowed', other_income: 'Other income',
+    trend_title: 'Last 6 months', expenses_by_category: 'Expenses by category', position: 'Where we stand', lent_principal: 'Lent out (principal)',
+
+    register: 'Register', print: 'Print', opening: 'Opening', closing: 'Closing', register_paid: 'Paid', no_register: 'Nothing in the register this month.',
+    we_lent_section: 'Money we lent', we_borrowed_section: 'Money we borrowed',
+
+    language: 'Language', default_terms: 'Usual loan terms', default_terms_hint: 'Used to fill in a new loan. You can change them for each person.',
+    categories: 'Expense categories', categories_hint: 'One category per line', backup: 'Backup',
+    backup_hint: 'A backup is saved automatically every day on this laptop. Download a copy and keep it somewhere safe too.',
+    download_backup: 'Download a backup', run_close: 'Add this month’s interest now', change_pin: 'Change PIN', old_pin: 'Current PIN', new_pin: 'New PIN', lock: 'Lock the khaata',
+  },
+
+  hi: {
+    loading: 'लोड हो रहा है…', retry: 'फिर कोशिश करें', err_generic: 'कुछ गड़बड़ हो गई। कृपया फिर कोशिश करें।',
+    err_offline: 'Sule Khaata सर्वर नहीं मिल रहा। क्या लैपटॉप चालू है और उसी Wi-Fi पर है?',
+    save: 'सेव करें', saved: 'सेव हो गया', edit: 'बदलें', delete: 'हटाएँ', search: 'खोजें', choose: 'चुनें…', optional: 'वैकल्पिक',
+    name: 'नाम', phone: 'फ़ोन', notes: 'टिप्पणी', note: 'नोट', date: 'तारीख़', amount: 'रकम', category: 'श्रेणी',
+    total: 'कुल', today: 'आज', in_days: '{n} दिन में', enter_amount: 'कृपया रकम लिखें।',
+    amount_words: '₹ {v}',
+
+    nav_home: 'होम', nav_people: 'लोग', nav_add: 'जोड़ें', nav_expenses: 'खर्च', nav_reports: 'हिसाब', nav_settings: 'सेटिंग',
+
+    login_intro: 'खाता खोलने के लिए अपना PIN डालें।', setup_intro: '4 से 8 अंकों का PIN चुनें। जिसे PIN पता होगा वही खाता खोल पाएगा।',
+    set_pin: 'PIN सेट करें और शुरू करें', unlock: 'खोलें', pin_repeat: 'PIN दोबारा डालें', pin_mismatch: 'दोनों PIN एक जैसे नहीं हैं।',
+    pin_wrong: 'PIN गलत है।', pin_locked: 'बहुत बार गलत PIN डाला। {s} सेकंड रुकें।', pin_format: 'PIN 4 से 8 अंकों का होना चाहिए।', pin_changed: 'PIN बदल गया।',
+
+    to_collect: 'वसूलना है', we_owe: 'हमें देना है', interest_due: 'बाकी ब्याज व जुर्माना', spent_this_month: 'इस महीने का खर्च',
+    people_count: 'चालू कर्ज़: {n}', overdue_count: '{n} की किस्त बाकी', overdue_title: 'बकाया', upcoming_title: 'आने वाली तारीख़ें',
+    last_paid: 'आख़िरी भुगतान {d}', never_paid: 'अभी तक भुगतान नहीं किया', they_pay: 'वे देंगे', we_pay: 'हम देंगे',
+    today_entries: 'आज की एंट्री', nothing_today: 'आज अभी कुछ नहीं लिखा।',
+
+    t_receive: 'पैसे मिले', t_lend: 'उधार दिया', t_expense: 'खर्च', t_repay: 'हमने लौटाया', t_borrow: 'उधार लिया', t_income: 'दूसरी आमदनी',
+    k_expense: 'खर्च', k_income: 'आमदनी', k_disbursement: 'दिया गया पैसा', k_interest: 'ब्याज', k_penalty: 'जुर्माना', k_payment: 'भुगतान', k_waiver: 'माफ़',
+    k_received_from: '{who} से मिला', k_paid_to: '{who} को दिया', k_lent_to: '{who} को उधार दिया', k_borrowed_from: '{who} से उधार लिया',
+
+    new_person: 'नया व्यक्ति', edit_person: 'व्यक्ति बदलें', person: 'व्यक्ति', person_exists: 'इस नाम का व्यक्ति पहले से है।',
+    no_people: 'अभी कोई नहीं है। पहला नाम जोड़ने के लिए ＋ दबाएँ।', no_match: 'कोई नहीं मिला।', no_loans: 'कोई कर्ज़ नहीं', settled: 'चुकता', overdue: 'बकाया',
+    owes_you: 'आपको देना है {v}', you_owe: 'आपको लौटाना है {v}', archive_person: 'सूची से हटाएँ', confirm_archive: 'इस व्यक्ति को सूची से हटाएँ? उनका रिकॉर्ड सुरक्षित रहेगा।',
+    loans: 'कर्ज़', loan: 'कर्ज़', we_lent: 'हमने उधार दिया', we_borrowed: 'हमने उधार लिया', since: '{d} से', next_due: 'अगली तारीख़ {d}', dues: '{v} बाकी', closed: 'बंद',
+    pick_person: 'कृपया व्यक्ति चुनें।', pick_loan: 'कृपया कर्ज़ चुनें।', currently: 'अभी {v}',
+    saved_payment: '{who}: {v} मिले। अब बाकी {left}।', saved_loan: '{v} का कर्ज़ दर्ज हो गया।', saved_expense: '{v} का खर्च सेव हो गया।',
+
+    principal: 'मूलधन', interest_only: 'बाकी ब्याज', penalty_due: 'बाकी जुर्माना', advance: 'अग्रिम जमा: {v}', advance_short: 'अग्रिम',
+    add_more: 'और पैसे जोड़ें', add_more_lent: 'और उधार दें', add_more_borrowed: 'और उधार लें', add_penalty: 'जुर्माना जोड़ें', add_waiver: 'रकम माफ़ करें',
+    ledger: 'खाता', details: 'विवरण', charged: 'लगा', paid: 'मिला', balance: 'बाकी',
+    auto_hint: 'हर महीने अपने आप जुड़ता है। बदलने के लिए किसी भी लाइन को दबाएँ।',
+    system_edit_hint: 'यह अपने आप जुड़ा था। आप इसे बदलेंगे या हटाएँगे तो वह वैसा ही रहेगा।',
+    confirm_delete: 'यह एंट्री हटाएँ?', confirm_recalc: 'मौजूदा शर्तों से सभी अपने-आप वाले चार्ज दोबारा निकालें? आपके बदले हुए चार्ज वापस पहले जैसे हो जाएँगे।',
+
+    terms: 'शर्तें', terms_note: 'बदलाव अब से लागू होंगे। जिन महीनों का ब्याज लग चुका है वे वैसे ही रहेंगे।',
+    rate: 'ब्याज दर', per_month: 'प्रति माह', per_year: 'प्रति वर्ष', interest_kind: 'ब्याज का प्रकार',
+    simple: 'साधारण', compound: 'चक्रवृद्धि', simple_hint: 'ब्याज सिर्फ़ मूलधन पर।', compound_hint: 'बाकी ब्याज पर भी ब्याज लगेगा।',
+    basis: 'ब्याज किस पर गिनें', basis_start: 'महीने की शुरुआत की बाकी रकम', basis_daily: 'दिन के हिसाब से',
+    basis_start_hint: 'महीने की शुरुआत में जितनी रकम बाकी है, उस पर पूरे महीने का ब्याज।', basis_daily_hint: 'हर दिन की बाकी रकम पर ब्याज, इसलिए महीने के बीच में लौटाई रकम उसी दिन से गिनी जाती है।',
+    expected_monthly: 'तय मासिक किस्त', expected_hint: 'कम भुगतान पहचानने के लिए। खाली छोड़ें तो महीने का ब्याज ही तय रकम मानी जाएगी।',
+    penalty: 'जुर्माना', penalty_none: 'कोई जुर्माना नहीं', penalty_manual: 'मैं खुद जोड़ूँगा', penalty_fixed: 'कम भुगतान पर तय रकम', penalty_percent: 'कम पड़ी रकम का प्रतिशत',
+    penalty_hint_none: 'कम भुगतान पर कुछ नहीं जुड़ेगा।', penalty_hint_manual: 'अपने आप कुछ नहीं जुड़ेगा। कर्ज़ में "जुर्माना जोड़ें" दबाएँ।',
+    penalty_hint_fixed: 'महीने में तय रकम से कम मिलने पर यह रकम जुड़ेगी।', penalty_hint_percent: 'हर महीने न मिली रकम का यह प्रतिशत जुड़ेगा।',
+    penalty_amount: 'जुर्माने की रकम (₹)', penalty_pct: 'जुर्माना (%)', grace_days: 'छूट के दिन', grace_hint: 'जुर्माना लगने से पहले तारीख़ के बाद कितने दिन की छूट।',
+    allocation: 'भुगतान पहले कहाँ लगे', allocation_hint: 'कोई पैसे दे तो पहले किस हिस्से से कटे, यह तय करता है।',
+    alloc_pip: 'जुर्माना, फिर ब्याज, फिर मूलधन', alloc_ipp: 'ब्याज, फिर जुर्माना, फिर मूलधन', alloc_ip: 'ब्याज, फिर मूलधन, फिर जुर्माना', alloc_principal_first: 'पहले मूलधन',
+    recalculate: 'इन शर्तों से दोबारा हिसाब लगाएँ', close_loan: 'कर्ज़ बंद करें', reopen_loan: 'कर्ज़ फिर चालू करें',
+
+    total_spent: 'कुल खर्च', all_categories: 'सभी श्रेणियाँ', no_expenses: 'इस महीने कोई खर्च नहीं।',
+    money_in: 'आया', money_out: 'गया', net: 'बचा', interest_received: 'मिला ब्याज', penalty_received: 'मिला जुर्माना',
+    where_money_went: 'पैसा कहाँ गया', where_money_came: 'पैसा कहाँ से आया',
+    lent_out_m: 'लोगों को उधार दिया', repaid_m: 'उधार लौटाया', expenses_m: 'घर का खर्च',
+    principal_back: 'वापस आया मूलधन', borrowed_m: 'उधार लिया', other_income: 'दूसरी आमदनी',
+    trend_title: 'पिछले 6 महीने', expenses_by_category: 'श्रेणी के अनुसार खर्च', position: 'हमारी स्थिति', lent_principal: 'बाहर लगा मूलधन',
+
+    register: 'रजिस्टर', print: 'प्रिंट', opening: 'शुरुआती', closing: 'अंतिम', register_paid: 'मिला', no_register: 'इस महीने रजिस्टर में कुछ नहीं।',
+    we_lent_section: 'जो पैसा हमने उधार दिया', we_borrowed_section: 'जो पैसा हमने उधार लिया',
+
+    language: 'भाषा', default_terms: 'आम कर्ज़ शर्तें', default_terms_hint: 'नया कर्ज़ भरते समय यही दिखेंगी। हर व्यक्ति के लिए बदल सकते हैं।',
+    categories: 'खर्च की श्रेणियाँ', categories_hint: 'हर लाइन में एक श्रेणी', backup: 'बैकअप',
+    backup_hint: 'इस लैपटॉप पर हर दिन अपने आप बैकअप बनता है। एक कॉपी डाउनलोड करके कहीं सुरक्षित भी रखें।',
+    download_backup: 'बैकअप डाउनलोड करें', run_close: 'इस महीने का ब्याज अभी जोड़ें', change_pin: 'PIN बदलें', old_pin: 'मौजूदा PIN', new_pin: 'नया PIN', lock: 'खाता बंद करें',
+  },
+};

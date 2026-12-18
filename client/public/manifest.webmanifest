@@ -1,0 +1,10 @@
+{
+  "name": "Sule Khaata",
+  "short_name": "Sule Khaata",
+  "description": "Private lending and household ledger",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f1e7",
+  "theme_color": "#1f6f54",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
