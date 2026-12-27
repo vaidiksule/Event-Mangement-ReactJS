@@ -144,3 +144,42 @@ test('validation rejects bad input', async () => {
     assert.equal((await t.call('POST', '/loans', { person_id: 999, direction: 'lent', start_date: '2025-03-01', amount: 100 })).status, 400);
   } finally { t.close(); }
 });
+
+test('quick entry: parse free text, then commit the confirmed drafts in one go', async () => {
+  const t = await boot('2025-03-10');
+  try {
+    t.setToken((await t.call('POST', '/auth/setup', { pin: '4321' })).body.token);
+    const suresh = (await t.call('POST', '/people', { name: 'Suresh Jadhav' })).body;
+    const loan = (await t.call('POST', '/loans', { person_id: suresh.id, direction: 'lent', start_date: '2025-03-01', amount: R(50000), rate_percent: 3 })).body;
+
+    const parsed = (await t.call('POST', '/parse', { text: 'Suresh ne 5000 diye, hotel mein 1800 kharcha, Kishore ko 15000 udhar diye' })).body;
+    assert.equal(parsed.items.length, 3);
+    assert.deepEqual(parsed.items.map((i) => i.kind), ['receive', 'expense', 'lend']);
+    assert.equal(parsed.items[0].loan_id, loan.id);
+    assert.equal(parsed.items[2].new_person_name, 'Kishore');
+
+    const drafts = parsed.items.map((i) => ({ kind: i.kind, amount: i.amount, date: i.date, person_id: i.person_id, new_person_name: i.new_person_name, loan_id: i.loan_id, category: i.category, terms: { rate_percent: 2, rate_period: 'month' } }));
+    const done = await t.call('POST', '/quick/commit', { text: 'x', items: drafts });
+    assert.equal(done.status, 201);
+    assert.equal(done.body.results.length, 3);
+
+    const after = (await t.call('GET', `/loans/${loan.id}`)).body;
+    assert.equal(after.summary.principal, R(45000));
+    const people = (await t.call('GET', '/people')).body;
+    const kishore = people.find((p) => p.name === 'Kishore');
+    assert.ok(kishore);
+    assert.equal(kishore.lent, R(15000));
+    const exp = (await t.call('GET', '/entries?kind=expense')).body;
+    assert.equal(exp[0].category, 'Hotel & Eating out');
+
+    // One bad item rolls back the whole batch.
+    const before = (await t.call('GET', '/entries?kind=expense')).body.length;
+    const bad = await t.call('POST', '/quick/commit', { items: [
+      { kind: 'expense', amount: R(10), date: '2025-03-10', category: 'Other' },
+      { kind: 'receive', amount: R(10), date: '2025-03-10', loan_id: 9999 },
+    ] });
+    assert.equal(bad.status, 400);
+    assert.equal((await t.call('GET', '/entries?kind=expense')).body.length, before);
+    assert.equal((await t.call('POST', '/parse', { text: '   ' })).status, 400);
+  } finally { t.close(); }
+});

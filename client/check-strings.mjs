@@ -10,6 +10,7 @@ const used = new Set([...src.matchAll(/\bt\('([a-z_0-9]+)'/g)].map((m) => m[1]))
 for (const k of ['payment', 'disbursement', 'interest', 'penalty', 'waiver']) used.add(`k_${k}`);
 for (const k of ['receive', 'lend', 'expense', 'repay', 'borrow', 'income']) used.add(`t_${k}`);
 for (const k of ['none', 'manual', 'fixed', 'percent']) used.add(`penalty_hint_${k}`);
+for (const k of ['person_ambiguous', 'person_unknown', 'loan_ambiguous', 'no_open_loan', 'category_guess', 'lend_new_or_topup', 'lend_or_repay']) used.add(`i_${k}`);
 
 let bad = 0;
 for (const lang of Object.keys(STRINGS)) {

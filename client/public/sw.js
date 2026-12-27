@@ -1,9 +1,9 @@
 // Minimal service worker: lets the app install to the home screen and open its shell offline.
 // Financial data is never cached here - /api requests always go to the server.
-const CACHE = 'sule-khaata-shell-v1';
+const CACHE = 'sule-khaata-shell-v2';
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/icon.svg'])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/icon.svg', '/icon-192.png'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

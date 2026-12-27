@@ -4,6 +4,7 @@ import { useI18n } from '../i18n.jsx';
 import { useMeta } from '../meta.js';
 import { Page, Field, Segmented, useToast } from '../ui.jsx';
 import TermsForm, { DEFAULT_TERMS } from '../TermsForm.jsx';
+import InstallCard from '../InstallCard.jsx';
 
 export default function Settings() {
   const { t, lang, setLang } = useI18n();
@@ -29,6 +30,8 @@ export default function Settings() {
 
   return (
     <Page title={t('nav_settings')} back="/">
+      <InstallCard />
+
       <section className="card">
         <h2>{t('language')}</h2>
         <Segmented value={lang} onChange={changeLang} options={[{ value: 'en', label: 'English' }, { value: 'hi', label: 'हिन्दी' }]} />

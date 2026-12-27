@@ -13,6 +13,7 @@ import Expenses from './pages/Expenses.jsx';
 import Reports from './pages/Reports.jsx';
 import Register from './pages/Register.jsx';
 import Settings from './pages/Settings.jsx';
+import QuickEntry from './pages/QuickEntry.jsx';
 import { MetaContext } from './meta.js';
 
 function Tabs() {
@@ -92,6 +93,7 @@ function Shell() {
           <Route path="/people/:id" element={<PersonPage />} />
           <Route path="/loans/:id" element={<LoanPage />} />
           <Route path="/add" element={<AddEntry />} />
+          <Route path="/quick" element={<QuickEntry />} />
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/register" element={<Register />} />

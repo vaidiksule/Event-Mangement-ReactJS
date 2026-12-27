@@ -8,6 +8,21 @@ export const STRINGS = {
     total: 'Total', today: 'today', in_days: 'in {n} days', enter_amount: 'Please enter an amount.',
     amount_words: '₹ {v}',
 
+    q_title: 'Write or speak', q_what: 'What happened?', q_hint: 'Type it, or tap the 🎤 on your phone keyboard and speak. English, Hindi or Hinglish both work.',
+    q_example: 'Suresh ne 5000 diye, hotel mein 1800 kharcha, Kishore ko 15000 udhar diye',
+    q_understand: 'Understand', q_nothing: 'I could not find any amounts. Please include the amount, for example “Suresh ne 5000 diye”.',
+    q_ignored: 'Left out (no amount found):', q_save_all: 'Save all ({n})', q_edit_text: 'Change the text', q_saved: '{n} entries saved.', q_remove: 'Remove', q_type: 'Type',
+    q_no_loan: 'No open loan', q_new_loan: 'New loan', q_add_to_loan: 'Add to loan: {l}',
+    i_person_ambiguous: 'Which person is this?', i_person_unknown: 'I do not know “{name}”. A new person will be created, or choose someone below.',
+    i_loan_ambiguous: 'This person has more than one loan. Which one?', i_no_open_loan: 'This person has no open loan with us. Is this new borrowing? Please check.',
+    i_category_guess: 'Which category?', i_lend_new_or_topup: 'This person already has a loan. New loan, or add to the existing one?',
+    i_lend_or_repay: 'Is this a new loan, or paying back what we owe?',
+
+    install_title: 'Put it on the home screen', install_done: 'Installed. You are using the app.', install_button: 'Install the app',
+    install_android: 'Android (Chrome): tap the ⋮ menu, then “Install app” or “Add to Home screen”.',
+    install_ios: 'iPhone (Safari): tap the Share button, then “Add to Home Screen”.',
+    install_http: 'This address is not secure (http), so the phone may only add a shortcut and the microphone will not work. See the README to set up a private https address with Tailscale.',
+
     nav_home: 'Home', nav_people: 'People', nav_add: 'Add', nav_expenses: 'Expenses', nav_reports: 'Reports', nav_settings: 'Settings',
 
     login_intro: 'Enter your PIN to open the khaata.', setup_intro: 'Choose a 4 to 8 digit PIN. Only people who know it can open the khaata.',
@@ -74,6 +89,21 @@ export const STRINGS = {
     name: 'नाम', phone: 'फ़ोन', notes: 'टिप्पणी', note: 'नोट', date: 'तारीख़', amount: 'रकम', category: 'श्रेणी',
     total: 'कुल', today: 'आज', in_days: '{n} दिन में', enter_amount: 'कृपया रकम लिखें।',
     amount_words: '₹ {v}',
+
+    q_title: 'लिखें या बोलें', q_what: 'क्या हुआ?', q_hint: 'लिखें, या फ़ोन के कीबोर्ड पर 🎤 दबाकर बोलें। हिंदी, अंग्रेज़ी या मिली-जुली भाषा चलेगी।',
+    q_example: 'सुरेश ने 5000 दिए, होटल में 1800 खर्च, किशोर को 15000 उधार दिए',
+    q_understand: 'समझें', q_nothing: 'कोई रकम नहीं मिली। कृपया रकम भी बोलें, जैसे “सुरेश ने 5000 दिए”।',
+    q_ignored: 'छोड़ दिया (रकम नहीं मिली):', q_save_all: 'सब सेव करें ({n})', q_edit_text: 'लिखा हुआ बदलें', q_saved: '{n} एंट्री सेव हो गईं।', q_remove: 'हटाएँ', q_type: 'प्रकार',
+    q_no_loan: 'कोई चालू कर्ज़ नहीं', q_new_loan: 'नया कर्ज़', q_add_to_loan: 'इस कर्ज़ में जोड़ें: {l}',
+    i_person_ambiguous: 'यह कौन सा व्यक्ति है?', i_person_unknown: '“{name}” मेरे पास नहीं है। नया व्यक्ति बन जाएगा, या नीचे से किसी को चुनें।',
+    i_loan_ambiguous: 'इस व्यक्ति के एक से ज़्यादा कर्ज़ हैं। कौन सा?', i_no_open_loan: 'इस व्यक्ति का कोई चालू कर्ज़ नहीं है। क्या यह नया उधार लेना है? कृपया जाँचें।',
+    i_category_guess: 'कौन सी श्रेणी?', i_lend_new_or_topup: 'इनका पहले से कर्ज़ है। नया कर्ज़ बनाएँ या उसी में जोड़ें?',
+    i_lend_or_repay: 'यह नया उधार है, या जो हमें देना था वह लौटाया?',
+
+    install_title: 'होम स्क्रीन पर लगाएँ', install_done: 'इंस्टॉल हो चुका है। आप ऐप में हैं।', install_button: 'ऐप इंस्टॉल करें',
+    install_android: 'Android (Chrome): ⋮ मेनू दबाएँ, फिर “Install app” या “Add to Home screen”।',
+    install_ios: 'iPhone (Safari): Share बटन दबाएँ, फिर “Add to Home Screen”।',
+    install_http: 'यह पता सुरक्षित (http) नहीं है, इसलिए फ़ोन सिर्फ़ शॉर्टकट बना सकता है और माइक्रोफ़ोन नहीं चलेगा। Tailscale से निजी https पता बनाने के लिए README देखें।',
 
     nav_home: 'होम', nav_people: 'लोग', nav_add: 'जोड़ें', nav_expenses: 'खर्च', nav_reports: 'हिसाब', nav_settings: 'सेटिंग',
 

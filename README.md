@@ -22,6 +22,33 @@ Or from a terminal: `npm install`, `npm run build`, `npm start` (port 8787, over
 > free **Tailscale** app on both devices and run `tailscale serve --bg 8787` on the laptop to get a
 > private HTTPS address that also works away from home.
 
+## Put it on the phone's home screen
+
+Open the app in Chrome (Android) or Safari (iPhone), then *Settings -> Put it on the home screen* in
+the app shows the exact steps (Android also gets a one-tap **Install** button). For a full installed
+app the address must be **https** - plain `http://192.168...` over Wi-Fi only creates a shortcut.
+Tailscale (above) gives a free private https address and also works away from home.
+
+## Quick entry (write or speak)
+
+**Home -> Write or speak.** Type, or tap the microphone on the phone keyboard and speak, in English,
+Hindi or Hinglish, for example:
+
+> Suresh ne 5000 diye, hotel mein 1800 kharcha, Kishore ko 15000 udhar diye
+
+The app splits this into drafts - payment received, expense, new loan - shows each on a card, asks
+about anything unclear (two people called Ramesh, a person with two loans, an unknown name) and
+saves nothing until you tap **Save all**. It understands amounts like `5k`, `1.5 lakh`, `paanch
+hazaar`, `५०००`, dates like *kal* (yesterday), and "ne / ko / se" to tell who gave to whom.
+
+* It runs entirely on the laptop (a rule-based parser - no cloud, no model download).
+* **Privacy of the spoken words:** keyboard dictation is done by the phone's keyboard, not by this app.
+  On Android, install the offline Hindi and English voice typing in Gboard settings
+  (*Voice typing -> Offline speech recognition*) so the audio never leaves the phone.
+* Names are matched as written, so keep people's names in the same script you dictate in.
+  An unknown name is offered as a new person.
+* Later phases can add a built-in microphone button using a local Whisper model.
+
 ## Backups
 
 * A snapshot is written to `data/backups/` at start-up and every 12 hours (the newest 60 are kept).
@@ -34,7 +61,7 @@ Or from a terminal: `npm install`, `npm run build`, `npm start` (port 8787, over
 ```
 npm install
 npm run dev      # API on :8787, web app on :5173 with hot reload
-npm test         # engine + API tests
+npm test         # engine, quick-entry parser and API tests
 npm run check-strings -w client   # every text exists in English and Hindi
 ```
 

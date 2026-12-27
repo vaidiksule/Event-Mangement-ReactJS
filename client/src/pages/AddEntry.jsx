@@ -21,15 +21,19 @@ export default function AddEntry() {
   const { meta } = useMeta();
   const [params, setParams] = useSearchParams();
   const type = params.get('type');
+  const navigate = useNavigate();
 
   return (
     <Page title={t('nav_add')} back={type ? () => setParams({}) : undefined}>
       {!type ? (
+        <>
+        <button className="btn" style={{ marginBottom: 12 }} onClick={() => navigate('/quick')}>✍️ {t('q_title')}</button>
         <div className="typegrid">
           {TYPES.map(([key, ico, label]) => (
             <button key={key} className="typecard" onClick={() => setParams({ type: key })}><span className="ico">{ico}</span>{t(label)}</button>
           ))}
         </div>
+        </>
       ) : type === 'expense' || type === 'income' ? (
         <SimpleEntry kind={type} today={meta.today} categories={meta.categories} />
       ) : (

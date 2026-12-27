@@ -58,6 +58,8 @@ Edited or deleted automatic charges are *locked*: they are never silently recrea
 
 * **Phase 1 (this code):** people, loans with per-loan terms, automatic monthly close, manual entry,
   register view, reports, PIN login, daily backups, Hindi/English.
-* **Phase 2:** voice entry (local Whisper + local model -> confirmation card, nothing saved
-  without a tap) and bank / PhonePe statement import with matching of credits to borrowers.
+* **Phase 1.5 (done):** quick entry - free text or keyboard dictation in English / Hindi /
+  Hinglish becomes confirmation cards (`server/src/parse.js`); installable PWA with real icons.
+* **Phase 2:** an in-app microphone button using local Whisper (the parser stays the same), and
+  bank / PhonePe statement import with matching of credits to borrowers.
 * **Phase 3:** printable PDF register, import of old paper pages from photos, reminders.

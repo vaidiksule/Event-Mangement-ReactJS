@@ -47,8 +47,9 @@ export default function Home() {
             <Stat label={t('spent_this_month')} tone="bad" value={money(dash.data.thisMonth.expenses)} />
           </div>
 
+          <button className="btn" style={{ marginTop: 12 }} onClick={() => navigate('/quick')}>✍️ {t('q_title')}</button>
           <div className="grid2" style={{ marginTop: 12 }}>
-            <button className="btn" onClick={() => navigate('/add?type=receive')}>⬇️ {t('t_receive')}</button>
+            <button className="btn secondary" onClick={() => navigate('/add?type=receive')}>⬇️ {t('t_receive')}</button>
             <button className="btn secondary" onClick={() => navigate('/add?type=expense')}>🧾 {t('t_expense')}</button>
           </div>
 

@@ -10,6 +10,7 @@ import {
 } from './ledger.js';
 import { monthStatement, parseAllocation } from './engine.js';
 import { snapshot } from './backup.js';
+import { parseQuickEntry } from './parse.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIST = path.resolve(here, '../../client/dist');
@@ -53,6 +54,20 @@ function parseTerms(body, existing = {}) {
   if (out.grace_days < 0 || out.grace_days > 60) throw bad('grace_days must be 0-60');
   out.notes = str(t.notes, 1000);
   return out;
+}
+
+function createLoan(db, { personId, startDate, amount, terms: t, note, source }) {
+  const loanId = db
+    .prepare(
+      `INSERT INTO loans(person_id, direction, start_date, rate_percent, rate_period, interest_type, interest_basis,
+         expected_monthly, penalty_type, penalty_value, allocation, grace_days, notes)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    )
+    .run(personId, t.direction, startDate, t.rate_percent, t.rate_period, t.interest_type, t.interest_basis,
+      t.expected_monthly, t.penalty_type, t.penalty_value, t.allocation, t.grace_days, t.notes).lastInsertRowid;
+  insertEntry(db, { loan_id: loanId, person_id: personId, date: startDate, kind: 'disbursement', amount, note, source });
+  audit(db, 'create', 'loan', loanId, { ...t, amount, source });
+  return loanId;
 }
 
 const TERM_COLUMNS = [
@@ -191,19 +206,7 @@ export function createApp(db, { today = todayStr, serveClient = true } = {}) {
     if (!isDate(req.body.start_date)) throw bad('start_date must be YYYY-MM-DD');
     if (!posInt(req.body.amount)) throw bad('amount must be paise > 0');
     const t = parseTerms(req.body);
-    const id = tx(db, () => {
-      const loanId = db
-        .prepare(
-          `INSERT INTO loans(person_id, direction, start_date, rate_percent, rate_period, interest_type, interest_basis,
-             expected_monthly, penalty_type, penalty_value, allocation, grace_days, notes)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        )
-        .run(person.id, t.direction, req.body.start_date, t.rate_percent, t.rate_period, t.interest_type, t.interest_basis,
-          t.expected_monthly, t.penalty_type, t.penalty_value, t.allocation, t.grace_days, t.notes).lastInsertRowid;
-      insertEntry(db, { loan_id: loanId, person_id: person.id, date: req.body.start_date, kind: 'disbursement', amount: req.body.amount, note: str(req.body.note), source: str(req.body.source, 20) ?? 'manual' });
-      audit(db, 'create', 'loan', loanId, { ...t, amount: req.body.amount });
-      return loanId;
-    });
+    const id = tx(db, () => createLoan(db, { personId: person.id, startDate: req.body.start_date, amount: req.body.amount, terms: t, note: str(req.body.note), source: str(req.body.source, 20) ?? 'manual' }));
     syncLoan(db, id, today());
     res.status(201).json(loanDetail(db, getLoan(db, id), today()));
   });
@@ -316,6 +319,70 @@ export function createApp(db, { today = todayStr, serveClient = true } = {}) {
     audit(db, 'void', 'entry', e.id, e);
     if (e.loan_id) syncLoan(db, e.loan_id, today());
     res.json({ ok: true });
+  });
+
+
+  // ----- quick entry: free text -> drafts -> confirmed entries -----
+  api.post('/parse', (req, res) => {
+    const text = typeof req.body.text === 'string' ? req.body.text.slice(0, 2000) : '';
+    if (!text.trim()) throw bad('text is required');
+    const people = db.prepare('SELECT id, name FROM people WHERE archived = 0').all();
+    const loans = db.prepare("SELECT * FROM loans WHERE status = 'active'").all().map((l) => {
+      const w = loanWithSummary(db, l, today());
+      return { id: l.id, person_id: l.person_id, direction: l.direction, status: l.status, start_date: l.start_date, totalOwed: w.summary.totalOwed };
+    });
+    res.json(parseQuickEntry(text, { people, loans, categories: getCategories(db), today: today() }));
+  });
+
+  api.post('/quick/commit', (req, res) => {
+    const list = req.body.items;
+    if (!Array.isArray(list) || list.length === 0 || list.length > 50) throw bad('items must be a list of 1-50 entries');
+    const categories = getCategories(db);
+    const touched = new Set();
+    const results = tx(db, () =>
+      list.map((it) => {
+        if (!isDate(it.date)) throw bad('date must be YYYY-MM-DD');
+        if (!posInt(it.amount)) throw bad('amount must be paise > 0');
+        const source = 'quick';
+        if (it.kind === 'expense' || it.kind === 'income') {
+          const category = str(it.category, 80) ?? (it.kind === 'expense' ? 'Other' : 'Income');
+          if (it.kind === 'expense' && !categories.includes(category)) throw bad('unknown category');
+          return { kind: it.kind, id: insertEntry(db, { date: it.date, kind: it.kind, amount: it.amount, category, note: str(it.note), source }) };
+        }
+        if (it.kind === 'receive' || it.kind === 'repay') {
+          const loan = getLoan(db, it.loan_id);
+          if (!loan || loan.status !== 'active') throw bad('loan_id is required for a payment');
+          if (loan.direction !== (it.kind === 'receive' ? 'lent' : 'borrowed')) throw bad('that loan is the other way round');
+          touched.add(loan.id);
+          return { kind: it.kind, loan_id: loan.id, id: insertEntry(db, { loan_id: loan.id, person_id: loan.person_id, date: it.date, kind: 'payment', amount: it.amount, note: str(it.note), source }) };
+        }
+        if (it.kind === 'lend' || it.kind === 'borrow') {
+          const direction = it.kind === 'lend' ? 'lent' : 'borrowed';
+          if (it.topup_loan_id) {
+            const loan = getLoan(db, it.topup_loan_id);
+            if (!loan || loan.status !== 'active' || loan.direction !== direction) throw bad('cannot add to that loan');
+            if (it.date < loan.start_date) throw bad('A top-up cannot be before the loan start date');
+            touched.add(loan.id);
+            return { kind: it.kind, loan_id: loan.id, id: insertEntry(db, { loan_id: loan.id, person_id: loan.person_id, date: it.date, kind: 'disbursement', amount: it.amount, note: str(it.note), source }) };
+          }
+          let personId = it.person_id;
+          if (!personId && str(it.new_person_name, 120)) {
+            const name = str(it.new_person_name, 120);
+            personId = db.prepare('SELECT id FROM people WHERE lower(name) = lower(?) AND archived = 0').get(name)?.id
+              ?? db.prepare('INSERT INTO people(name) VALUES(?)').run(name).lastInsertRowid;
+          }
+          if (!db.prepare('SELECT 1 FROM people WHERE id = ?').get(personId ?? null)) throw bad('person is required');
+          const terms = parseTerms({ rate_percent: 3, ...(it.terms || {}), direction });
+          const loanId = createLoan(db, { personId, startDate: it.date, amount: it.amount, terms, note: str(it.note), source });
+          touched.add(loanId);
+          return { kind: it.kind, loan_id: loanId };
+        }
+        throw bad('unknown kind');
+      }),
+    );
+    audit(db, 'quick_commit', 'entry', null, { text: str(req.body.text, 2000), count: results.length });
+    for (const id of touched) syncLoan(db, id, today());
+    res.status(201).json({ results });
   });
 
   // ----- reports -----
