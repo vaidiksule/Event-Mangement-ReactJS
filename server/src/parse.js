@@ -29,14 +29,14 @@ const WORDNUM = {
 const MONTHS = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*$/;
 
 const CATEGORY_WORDS = [
-  ['Hotel & Eating out', ['hotel', 'restaurant', 'dhaba', 'cafe', 'canteen', 'bhojanalay', 'होटल', 'रेस्टोरेंट', 'ढाबा', 'zomato', 'swiggy']],
-  ['Food & Groceries', ['kirana', 'grocery', 'groceries', 'sabzi', 'sabji', 'vegetable', 'vegetables', 'doodh', 'milk', 'ration', 'atta', 'dal', 'chawal', 'khana', 'fruit', 'fruits', 'phal', 'किराना', 'सब्जी', 'सब्ज़ी', 'दूध', 'राशन', 'खाना', 'फल']],
-  ['Bills & Utilities', ['bill', 'bijli', 'electricity', 'light', 'recharge', 'wifi', 'internet', 'gas', 'cylinder', 'pani', 'water', 'rent', 'kiraya', 'maintenance', 'बिल', 'बिजली', 'रिचार्ज', 'गैस', 'पानी', 'किराया']],
-  ['Travel & Fuel', ['petrol', 'diesel', 'fuel', 'taxi', 'cab', 'auto', 'bus', 'train', 'ticket', 'flight', 'toll', 'parking', 'ola', 'uber', 'पेट्रोल', 'डीज़ल', 'डीजल', 'टैक्सी', 'टिकट']],
-  ['Medical', ['medicine', 'medicines', 'dawai', 'dawa', 'davai', 'doctor', 'hospital', 'clinic', 'medical', 'dental', 'test', 'दवाई', 'दवा', 'डॉक्टर', 'अस्पताल']],
+  ['Hotel & Eating out', ['hotel', 'restaurant', 'dhaba', 'cafe', 'canteen', 'bhojanalay', 'होटल', 'रेस्टोरेंट', 'ढाबा', 'zomato', 'swiggy', 'dominos', 'mcdonalds', 'kfc', 'pizza', 'bakery', 'sweets']],
+  ['Food & Groceries', ['kirana', 'grocery', 'groceries', 'sabzi', 'sabji', 'vegetable', 'vegetables', 'doodh', 'milk', 'ration', 'atta', 'dal', 'chawal', 'khana', 'fruit', 'fruits', 'phal', 'bigbasket', 'blinkit', 'zepto', 'dmart', 'jiomart', 'grofers', 'supermarket', 'bazaar', 'mart', 'provision', 'kirana', 'किराना', 'सब्जी', 'सब्ज़ी', 'दूध', 'राशन', 'खाना', 'फल']],
+  ['Bills & Utilities', ['bill', 'bijli', 'electricity', 'light', 'recharge', 'wifi', 'internet', 'gas', 'cylinder', 'pani', 'water', 'rent', 'kiraya', 'maintenance', 'jio', 'airtel', 'vodafone', 'bsnl', 'mseb', 'mahavitaran', 'tatapower', 'adani', 'broadband', 'dth', 'insurance', 'lic', 'बिल', 'बिजली', 'रिचार्ज', 'गैस', 'पानी', 'किराया']],
+  ['Travel & Fuel', ['petrol', 'diesel', 'fuel', 'taxi', 'cab', 'auto', 'bus', 'train', 'ticket', 'flight', 'toll', 'parking', 'ola', 'uber', 'irctc', 'redbus', 'fastag', 'hpcl', 'bpcl', 'iocl', 'indianoil', 'pump', 'rapido', 'पेट्रोल', 'डीज़ल', 'डीजल', 'टैक्सी', 'टिकट']],
+  ['Medical', ['medicine', 'medicines', 'dawai', 'dawa', 'davai', 'doctor', 'hospital', 'clinic', 'medical', 'dental', 'pharmacy', 'pharmeasy', 'apollo', 'netmeds', '1mg', 'lab', 'diagnostic', 'chemist', 'dental', 'test', 'दवाई', 'दवा', 'डॉक्टर', 'अस्पताल']],
   ['Education', ['fees', 'fee', 'school', 'college', 'tuition', 'books', 'book', 'exam', 'फीस', 'स्कूल', 'कॉलेज', 'किताब']],
   ['Gifts & Functions', ['shaadi', 'wedding', 'gift', 'function', 'puja', 'pooja', 'festival', 'diwali', 'birthday', 'party', 'shagun', 'शादी', 'गिफ्ट', 'पूजा', 'त्योहार', 'शगुन']],
-  ['Shopping', ['kapde', 'clothes', 'shopping', 'shoes', 'jute', 'mall', 'amazon', 'flipkart', 'कपड़े', 'शॉपिंग', 'जूते']],
+  ['Shopping', ['kapde', 'clothes', 'shopping', 'shoes', 'jute', 'mall', 'amazon', 'flipkart', 'myntra', 'ajio', 'meesho', 'store', 'textiles', 'fashion', 'कपड़े', 'शॉपिंग', 'जूते']],
 ];
 
 const EXPENSE_WORDS = ['kharcha', 'kharch', 'kharche', 'expense', 'spent', 'spend', 'bought', 'khareeda', 'kharida', 'liya', 'खर्च', 'खर्चा', 'खरीदा'];
@@ -98,7 +98,7 @@ export function findAmount(ws) {
 
 const nameTokens = (name) => words(name).map(clean).filter((w) => w.length > 1 && !STOP.has(w));
 
-function matchPeople(ws, people) {
+export function matchPeople(ws, people) {
   const set = new Set(ws.map(clean));
   const scored = [];
   for (const p of people) {
@@ -130,7 +130,7 @@ function unknownNameBefore(ws, particles, knownTokens) {
 const CATEGORY_LOOKUP = new Map();
 for (const [cat, list] of CATEGORY_WORDS) for (const w of list) CATEGORY_LOOKUP.set(w, cat);
 
-function guessCategory(ws, categories) {
+export function guessCategory(ws, categories) {
   for (const w of ws) {
     const cat = CATEGORY_LOOKUP.get(clean(w));
     if (cat) return { category: categories.includes(cat) ? cat : categories.includes('Other') ? 'Other' : categories[0], guessed: true };

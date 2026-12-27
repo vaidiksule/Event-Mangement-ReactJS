@@ -9,6 +9,7 @@ import People from './pages/People.jsx';
 import PersonPage from './pages/PersonPage.jsx';
 import LoanPage from './pages/LoanPage.jsx';
 import AddEntry from './pages/AddEntry.jsx';
+import Import from './pages/Import.jsx';
 import Expenses from './pages/Expenses.jsx';
 import Reports from './pages/Reports.jsx';
 import Register from './pages/Register.jsx';
@@ -94,6 +95,7 @@ function Shell() {
           <Route path="/loans/:id" element={<LoanPage />} />
           <Route path="/add" element={<AddEntry />} />
           <Route path="/quick" element={<QuickEntry />} />
+          <Route path="/import" element={<Import />} />
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/register" element={<Register />} />

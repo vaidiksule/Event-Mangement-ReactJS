@@ -60,6 +60,7 @@ Edited or deleted automatic charges are *locked*: they are never silently recrea
   register view, reports, PIN login, daily backups, Hindi/English.
 * **Phase 1.5 (done):** quick entry - free text or keyboard dictation in English / Hindi /
   Hinglish becomes confirmation cards (`server/src/parse.js`); installable PWA with real icons.
-* **Phase 2:** an in-app microphone button using local Whisper (the parser stays the same), and
-  bank / PhonePe statement import with matching of credits to borrowers.
+* **Phase 2 (statement import done):** bank CSV / Excel / PDF and PhonePe PDF import with matching of credits to
+  borrowers, remembered payees and de-duplication. Still to do: an in-app microphone button using local Whisper
+  (the parser stays the same), and tuning the readers on real, redacted statements.
 * **Phase 3:** printable PDF register, import of old paper pages from photos, reminders.

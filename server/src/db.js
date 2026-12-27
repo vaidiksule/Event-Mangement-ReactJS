@@ -71,6 +71,38 @@ export function openDb(file = DB_PATH) {
       detail TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS imports (
+      id INTEGER PRIMARY KEY,
+      filename TEXT,
+      account TEXT,
+      format TEXT,
+      row_count INTEGER NOT NULL DEFAULT 0,
+      saved_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    -- One row per statement line that was reviewed. The fingerprint stops the same line being imported twice.
+    CREATE TABLE IF NOT EXISTS imported_txns (
+      fingerprint TEXT PRIMARY KEY,
+      import_id INTEGER REFERENCES imports(id),
+      entry_id INTEGER REFERENCES entries(id),
+      loan_id INTEGER REFERENCES loans(id),
+      txn_date TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      direction TEXT NOT NULL,
+      description TEXT,
+      action TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    -- "Always treat payments to/from X like this": filled in when a reviewed line is saved with Remember on.
+    CREATE TABLE IF NOT EXISTS import_rules (
+      key TEXT PRIMARY KEY,
+      action TEXT NOT NULL CHECK (action IN ('ignore','expense','income','person')),
+      category TEXT,
+      person_id INTEGER REFERENCES people(id),
+      uses INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY,

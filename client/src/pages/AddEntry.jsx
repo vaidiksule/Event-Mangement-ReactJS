@@ -28,6 +28,7 @@ export default function AddEntry() {
       {!type ? (
         <>
         <button className="btn" style={{ marginBottom: 12 }} onClick={() => navigate('/quick')}>✍️ {t('q_title')}</button>
+        <button className="btn secondary" style={{ marginBottom: 12 }} onClick={() => navigate('/import')}>📄 {t('imp_title')}</button>
         <div className="typegrid">
           {TYPES.map(([key, ico, label]) => (
             <button key={key} className="typecard" onClick={() => setParams({ type: key })}><span className="ico">{ico}</span>{t(label)}</button>

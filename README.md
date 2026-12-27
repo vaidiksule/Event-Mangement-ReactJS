@@ -49,6 +49,49 @@ hazaar`, `५०००`, dates like *kal* (yesterday), and "ne / ko / se" to tel
   An unknown name is offered as a new person.
 * Later phases can add a built-in microphone button using a local Whisper model.
 
+## Import a bank or PhonePe statement
+
+Add (＋) → **Import statement**, then pick the file. On an Android phone the file picker shows Downloads, Drive and
+WhatsApp, so a statement can be downloaded and picked straight away.
+
+* **PhonePe:** open PhonePe → History → *Download statement* → PDF.
+* **Bank:** net banking / the bank app → Account statement → PDF, Excel or CSV. Bank PDFs are often locked (customer
+  ID, date of birth, phone number...). The app asks for the password; it is used once and never stored.
+* Old `.xls` files must be opened in Excel and saved as `.xlsx` or `.csv`.
+
+Nothing is saved until you review it. Each line is suggested as a payment received / repaid, a loan given or taken,
+an expense (with a category), income, or *skip*:
+
+* A name that matches someone in *People* becomes a payment on their loan.
+* Shops (Swiggy, DMart, Jio, petrol pumps ...) become categorised expenses. Cash withdrawals are skipped by default,
+  because the day's spending is already written down as it happens.
+* Lines that look like something already typed by hand (same amount, within 3 days) are unticked.
+* **Remember** makes the next statement need fewer taps. The same line is never imported twice, so overlapping
+  statements are safe.
+* If the layout is unfamiliar, the app asks which column is the date, the amount and so on, once.
+
+The readers were written and tested against **synthetic sample files** (see `server/test/fixtures`, regenerate with
+`python3 server/test/fixtures/make_fixtures.py`), not real statements. Banks word and lay out their files differently,
+so the first real statement may need a fix. If something is wrong, send a copy with names and numbers blanked out.
+
+## Hosting it online (free tiers)
+
+The app is one Node process with its data in one SQLite file, so it needs a host that keeps a **disk**.
+
+| Option | Fits? |
+| --- | --- |
+| Free VM (Google Cloud e2-micro in a US region, Oracle Cloud free tier, Azure B1s for the first 12 months) | **Yes, runs unchanged.** |
+| Vercel / Netlify / Cloudflare Pages | No. They are serverless with no persistent disk. It would need a rewrite onto a hosted database (for example Supabase Postgres). |
+
+On a VM: install Node 22.13 or newer, `git clone`, `npm install`, `npm run build`, then run
+`PORT=8787 HOST=127.0.0.1 DATA_DIR=/var/lib/sule-khaata npm start` under `systemd`. Put **Caddy** in front for free
+automatic HTTPS (`yourname.duckdns.org { reverse_proxy 127.0.0.1:8787 }`). HTTPS is needed for the phone's
+"Install app" prompt. Set `BACKUP_DIR` to a second location and copy backups off the machine now and then.
+
+Think about this before putting money records on the internet: the PIN is the only lock, the data sits on someone
+else's machine, and statements contain bank details. Use a long PIN, keep the address private, and keep backups.
+For the most privacy, Tailscale (see above) gives HTTPS to the family's own devices without opening anything publicly.
+
 ## Backups
 
 * A snapshot is written to `data/backups/` at start-up and every 12 hours (the newest 60 are kept).

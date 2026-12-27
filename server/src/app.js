@@ -11,64 +11,15 @@ import {
 import { monthStatement, parseAllocation } from './engine.js';
 import { snapshot } from './backup.js';
 import { parseQuickEntry } from './parse.js';
+import { parseStatement, ImportError } from './statements/index.js';
+import { review, remember } from './importer.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIST = path.resolve(here, '../../client/dist');
 
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-const bad = (msg) => new HttpError(400, msg);
-
-const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
-const isMonth = (s) => typeof s === 'string' && /^\d{4}-\d{2}$/.test(s);
-const posInt = (n) => Number.isInteger(n) && n > 0;
-const str = (v, max = 500) => (v == null ? null : String(v).trim().slice(0, max) || null);
+import { HttpError, bad, isDate, isMonth, posInt, str, parseTerms, createLoan, commitDraft } from './drafts.js';
 
 const LOAN_ENTRY_KINDS = ['disbursement', 'payment', 'waiver', 'penalty', 'interest'];
-
-function parseTerms(body, existing = {}) {
-  const t = { ...existing, ...body };
-  const out = {};
-  out.direction = t.direction;
-  if (!['lent', 'borrowed'].includes(out.direction)) throw bad('direction must be lent or borrowed');
-  out.rate_percent = Number(t.rate_percent);
-  if (!(out.rate_percent >= 0 && out.rate_percent <= 100)) throw bad('rate_percent must be 0-100');
-  out.rate_period = t.rate_period || 'month';
-  if (!['month', 'year'].includes(out.rate_period)) throw bad('rate_period must be month or year');
-  out.interest_type = t.interest_type || 'simple';
-  if (!['simple', 'compound'].includes(out.interest_type)) throw bad('interest_type must be simple or compound');
-  out.interest_basis = t.interest_basis || 'start';
-  if (!['start', 'daily'].includes(out.interest_basis)) throw bad('interest_basis must be start or daily');
-  out.expected_monthly = t.expected_monthly == null || t.expected_monthly === '' ? null : Number(t.expected_monthly);
-  if (out.expected_monthly !== null && !posInt(out.expected_monthly)) throw bad('expected_monthly must be paise > 0 or empty');
-  out.penalty_type = t.penalty_type || 'none';
-  if (!['none', 'fixed', 'percent', 'manual'].includes(out.penalty_type)) throw bad('invalid penalty_type');
-  out.penalty_value = Number(t.penalty_value) || 0;
-  if (out.penalty_value < 0) throw bad('penalty_value cannot be negative');
-  out.allocation = parseAllocation(t.allocation).join(',');
-  out.grace_days = Number.isInteger(Number(t.grace_days)) ? Number(t.grace_days) : 0;
-  if (out.grace_days < 0 || out.grace_days > 60) throw bad('grace_days must be 0-60');
-  out.notes = str(t.notes, 1000);
-  return out;
-}
-
-function createLoan(db, { personId, startDate, amount, terms: t, note, source }) {
-  const loanId = db
-    .prepare(
-      `INSERT INTO loans(person_id, direction, start_date, rate_percent, rate_period, interest_type, interest_basis,
-         expected_monthly, penalty_type, penalty_value, allocation, grace_days, notes)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    )
-    .run(personId, t.direction, startDate, t.rate_percent, t.rate_period, t.interest_type, t.interest_basis,
-      t.expected_monthly, t.penalty_type, t.penalty_value, t.allocation, t.grace_days, t.notes).lastInsertRowid;
-  insertEntry(db, { loan_id: loanId, person_id: personId, date: startDate, kind: 'disbursement', amount, note, source });
-  audit(db, 'create', 'loan', loanId, { ...t, amount, source });
-  return loanId;
-}
 
 const TERM_COLUMNS = [
   'direction', 'rate_percent', 'rate_period', 'interest_type', 'interest_basis', 'expected_monthly',
@@ -339,50 +290,77 @@ export function createApp(db, { today = todayStr, serveClient = true } = {}) {
     if (!Array.isArray(list) || list.length === 0 || list.length > 50) throw bad('items must be a list of 1-50 entries');
     const categories = getCategories(db);
     const touched = new Set();
-    const results = tx(db, () =>
-      list.map((it) => {
-        if (!isDate(it.date)) throw bad('date must be YYYY-MM-DD');
-        if (!posInt(it.amount)) throw bad('amount must be paise > 0');
-        const source = 'quick';
-        if (it.kind === 'expense' || it.kind === 'income') {
-          const category = str(it.category, 80) ?? (it.kind === 'expense' ? 'Other' : 'Income');
-          if (it.kind === 'expense' && !categories.includes(category)) throw bad('unknown category');
-          return { kind: it.kind, id: insertEntry(db, { date: it.date, kind: it.kind, amount: it.amount, category, note: str(it.note), source }) };
-        }
-        if (it.kind === 'receive' || it.kind === 'repay') {
-          const loan = getLoan(db, it.loan_id);
-          if (!loan || loan.status !== 'active') throw bad('loan_id is required for a payment');
-          if (loan.direction !== (it.kind === 'receive' ? 'lent' : 'borrowed')) throw bad('that loan is the other way round');
-          touched.add(loan.id);
-          return { kind: it.kind, loan_id: loan.id, id: insertEntry(db, { loan_id: loan.id, person_id: loan.person_id, date: it.date, kind: 'payment', amount: it.amount, note: str(it.note), source }) };
-        }
-        if (it.kind === 'lend' || it.kind === 'borrow') {
-          const direction = it.kind === 'lend' ? 'lent' : 'borrowed';
-          if (it.topup_loan_id) {
-            const loan = getLoan(db, it.topup_loan_id);
-            if (!loan || loan.status !== 'active' || loan.direction !== direction) throw bad('cannot add to that loan');
-            if (it.date < loan.start_date) throw bad('A top-up cannot be before the loan start date');
-            touched.add(loan.id);
-            return { kind: it.kind, loan_id: loan.id, id: insertEntry(db, { loan_id: loan.id, person_id: loan.person_id, date: it.date, kind: 'disbursement', amount: it.amount, note: str(it.note), source }) };
-          }
-          let personId = it.person_id;
-          if (!personId && str(it.new_person_name, 120)) {
-            const name = str(it.new_person_name, 120);
-            personId = db.prepare('SELECT id FROM people WHERE lower(name) = lower(?) AND archived = 0').get(name)?.id
-              ?? db.prepare('INSERT INTO people(name) VALUES(?)').run(name).lastInsertRowid;
-          }
-          if (!db.prepare('SELECT 1 FROM people WHERE id = ?').get(personId ?? null)) throw bad('person is required');
-          const terms = parseTerms({ rate_percent: 3, ...(it.terms || {}), direction });
-          const loanId = createLoan(db, { personId, startDate: it.date, amount: it.amount, terms, note: str(it.note), source });
-          touched.add(loanId);
-          return { kind: it.kind, loan_id: loanId };
-        }
-        throw bad('unknown kind');
-      }),
-    );
+    const results = tx(db, () => list.map((it) => commitDraft(db, it, { categories, touched, source: 'quick' })));
     audit(db, 'quick_commit', 'entry', null, { text: str(req.body.text, 2000), count: results.length });
     for (const id of touched) syncLoan(db, id, today());
     res.status(201).json({ results });
+  });
+
+  // ----- statement import (bank / PhonePe / Paytm files) -----
+  const activeLoansBrief = () =>
+    db.prepare("SELECT * FROM loans WHERE status = 'active'").all().map((l) => ({
+      id: l.id, person_id: l.person_id, direction: l.direction, status: l.status, start_date: l.start_date,
+      totalOwed: loanWithSummary(db, l, today()).summary.totalOwed,
+    }));
+
+  api.post('/import/parse', express.raw({ type: () => true, limit: '15mb' }), async (req, res) => {
+    const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    let mapping;
+    try { mapping = req.query.mapping ? JSON.parse(String(req.query.mapping)) : undefined; } catch { throw bad('mapping must be JSON'); }
+    try {
+      const parsed = await parseStatement({ buffer, filename: String(req.query.filename || ''), password: req.get('x-statement-password') || undefined, mapping });
+      const people = db.prepare('SELECT id, name FROM people WHERE archived = 0').all();
+      const r = review(db, parsed.txns, { people, loans: activeLoansBrief(), categories: getCategories(db) });
+      res.json({ format: parsed.format, warnings: parsed.warnings, skippedLines: parsed.skipped ?? 0, total: parsed.txns.length, alreadyImported: r.alreadyImported, rows: r.rows });
+    } catch (err) {
+      if (err instanceof ImportError) return res.status(422).json({ error: err.code, headers: err.headers, sample: err.sample });
+      throw err;
+    }
+  });
+
+  const DIRECTION_KINDS = { in: ['receive', 'borrow', 'income', 'ignore'], out: ['repay', 'lend', 'expense', 'ignore'] };
+
+  api.post('/import/commit', (req, res) => {
+    const { items } = req.body;
+    if (!Array.isArray(items) || items.length === 0 || items.length > 3000) throw bad('items must be a list of 1-3000 lines');
+    const categories = getCategories(db);
+    const account = str(req.body.account, 60);
+    const touched = new Set();
+    const summary = tx(db, () => {
+      const importId = db.prepare('INSERT INTO imports(filename, account, format, row_count) VALUES(?,?,?,?)').run(str(req.body.filename, 200), account, str(req.body.format, 30), items.length).lastInsertRowid;
+      const out = { saved: 0, ignored: 0, skipped: 0 };
+      for (const it of items) {
+        if (typeof it.fingerprint !== 'string' || !/^[0-9a-f]{24}(\.\d+)?$/.test(it.fingerprint)) throw bad('bad fingerprint');
+        if (!['in', 'out'].includes(it.direction)) throw bad('direction must be in or out');
+        if (!DIRECTION_KINDS[it.direction].includes(it.kind)) throw bad(`a payment ${it.direction === 'in' ? 'received' : 'made'} cannot be saved as ${it.kind}`);
+        if (db.prepare('SELECT 1 FROM imported_txns WHERE fingerprint = ?').get(it.fingerprint)) { out.skipped++; continue; }
+        if (!isDate(it.date) || !posInt(it.amount)) throw bad('bad date or amount');
+        const description = str(it.description, 200) ?? '';
+        let result = null;
+        if (it.kind === 'ignore') out.ignored++;
+        else {
+          const note = str(it.note) ?? str(`${account ? `${account}: ` : ''}${description}`, 200);
+          result = commitDraft(db, { ...it, note }, { categories, touched, source: 'import' });
+          out.saved++;
+        }
+        db.prepare('INSERT INTO imported_txns(fingerprint, import_id, entry_id, loan_id, txn_date, amount, direction, description, action) VALUES(?,?,?,?,?,?,?,?,?)').run(
+          it.fingerprint, importId, result?.id ?? null, result?.loan_id ?? null, it.date, it.amount, it.direction, description, it.kind,
+        );
+        if (it.remember && it.key) {
+          const personId = it.person_id || (result?.loan_id ? getLoan(db, result.loan_id)?.person_id : null);
+          remember(db, str(it.key, 80), it.kind, { person_id: personId, category: str(it.category, 80) });
+        }
+      }
+      db.prepare('UPDATE imports SET saved_count = ? WHERE id = ?').run(out.saved, importId);
+      audit(db, 'import', 'import', importId, { ...out, account, filename: str(req.body.filename, 200) });
+      return out;
+    });
+    for (const id of touched) syncLoan(db, id, today());
+    res.status(201).json(summary);
+  });
+
+  api.get('/imports', (req, res) => {
+    res.json(db.prepare('SELECT * FROM imports ORDER BY id DESC LIMIT 20').all());
   });
 
   // ----- reports -----
