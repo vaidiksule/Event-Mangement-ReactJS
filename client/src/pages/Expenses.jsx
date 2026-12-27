@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Plus } from 'lucide-react';
 import { api } from '../api.js';
 import { useI18n } from '../i18n.jsx';
 import { useMeta } from '../meta.js';
@@ -15,7 +16,7 @@ export default function Expenses() {
   const [cat, setCat] = useState('');
   const [editing, setEditing] = useState(null);
   const { first, last } = monthBoundsOf(month);
-  const { data, error, loading, reload } = useLoad(() => api(`/entries?kind=expense&from=${first}&to=${last}`), [month]);
+  const { data, error, loading, reload } = useLoad(`/entries?kind=expense&from=${first}&to=${last}`);
 
   const rows = useMemo(() => (data || []).filter((e) => !cat || e.category === cat), [data, cat]);
   const total = rows.reduce((a, e) => a + e.amount, 0);
@@ -27,11 +28,11 @@ export default function Expenses() {
   }, [rows]);
 
   return (
-    <Page title={t('nav_expenses')} action={<button className="iconbtn" aria-label={t('t_expense')} onClick={() => navigate('/add?type=expense')}>＋</button>}>
+    <Page title={t('nav_expenses')} action={<button className="iconbtn" aria-label={t('t_expense')} onClick={() => navigate('/add?type=expense')}><Plus /></button>}>
       <MonthNav month={month} onChange={setMonth} />
       <div className="card row between">
         <span className="muted">{t('total_spent')}</span>
-        <strong className="num bad" style={{ fontSize: '1.4rem' }}>{money(total)}</strong>
+        <strong className="num figure">{money(total)}</strong>
       </div>
       {cats.length > 1 && (
         <select className="input" value={cat} onChange={(e) => setCat(e.target.value)} aria-label={t('category')}>
@@ -45,10 +46,10 @@ export default function Expenses() {
             <div className="row between small muted"><span>{fmtDay(day, lang)}</span><span className="num">{money(list.reduce((a, e) => a + e.amount, 0))}</span></div>
             <div className="list">
               {list.map((e) => (
-                <div className="item" key={e.id} onClick={() => setEditing(e)}>
+                <button type="button" className="item" key={e.id} onClick={() => setEditing(e)}>
                   <div className="grow"><strong>{e.category}</strong>{e.note && <div className="small muted">{e.note}</div>}</div>
-                  <span className="num bad">{money(e.amount)}</span>
-                </div>
+                  <strong className="num">{money(e.amount)}</strong>
+                </button>
               ))}
             </div>
           </section>

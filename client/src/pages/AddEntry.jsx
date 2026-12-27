@@ -1,45 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { api } from '../api.js';
 import { useI18n } from '../i18n.jsx';
 import { useMeta } from '../meta.js';
-import { Page, Field, AmountInput, Loading, useLoad, useToast } from '../ui.jsx';
+import { Button, ErrorBox, Page, Field, AmountInput, Loading, useLoad, useToast } from '../ui.jsx';
 import TermsForm, { DEFAULT_TERMS, termsToPayload } from '../TermsForm.jsx';
+import QuickEntry from './QuickEntry.jsx';
 import { money, parseRupees } from '../format.js';
 
-const TYPES = [
-  ['receive', '⬇️', 't_receive'],
-  ['lend', '⬆️', 't_lend'],
-  ['expense', '🧾', 't_expense'],
-  ['repay', '💸', 't_repay'],
-  ['borrow', '🤝', 't_borrow'],
-  ['income', '💰', 't_income'],
-];
+const TYPES = ['receive', 'lend', 'expense', 'repay', 'borrow', 'income'];
 
+/** /add: write it in words. /add?type=...: fill in a form instead. */
 export default function AddEntry() {
   const { t } = useI18n();
   const { meta } = useMeta();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const type = params.get('type');
-  const navigate = useNavigate();
-
+  if (!TYPES.includes(type)) return <QuickEntry />;
   return (
-    <Page title={t('nav_add')} back={type ? () => setParams({}) : undefined}>
-      {!type ? (
-        <>
-        <button className="btn" style={{ marginBottom: 12 }} onClick={() => navigate('/quick')}>✍️ {t('q_title')}</button>
-        <button className="btn secondary" style={{ marginBottom: 12 }} onClick={() => navigate('/import')}>📄 {t('imp_title')}</button>
-        <div className="typegrid">
-          {TYPES.map(([key, ico, label]) => (
-            <button key={key} className="typecard" onClick={() => setParams({ type: key })}><span className="ico">{ico}</span>{t(label)}</button>
-          ))}
-        </div>
-        </>
-      ) : type === 'expense' || type === 'income' ? (
-        <SimpleEntry kind={type} today={meta.today} categories={meta.categories} />
-      ) : (
-        <LoanEntry type={type} today={meta.today} preferredPerson={params.get('person')} />
-      )}
+    <Page title={t(`t_${type}`)} back>
+      {type === 'expense' || type === 'income'
+        ? <SimpleEntry key={type} kind={type} today={meta.today} categories={meta.categories} />
+        : <LoanEntry key={type} type={type} today={meta.today} preferredPerson={params.get('person')} />}
     </Page>
   );
 }
@@ -68,7 +51,6 @@ function SimpleEntry({ kind, today, categories }) {
 
   return (
     <form onSubmit={save}>
-      <h2>{kind === 'expense' ? t('t_expense') : t('t_income')}</h2>
       <AmountInput big autoFocus label={t('amount')} value={amount} onChange={setAmount} />
       {kind === 'expense' ? (
         <Field label={t('category')}>
@@ -81,7 +63,7 @@ function SimpleEntry({ kind, today, categories }) {
       )}
       <Field label={t('date')}><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
       <Field label={t('note')}><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-      <button className="btn" disabled={busy}>{t('save')}</button>
+      <Button busy={busy}>{t('save')}</Button>
     </form>
   );
 }
@@ -94,8 +76,8 @@ function LoanEntry({ type, today, preferredPerson }) {
   const navigate = useNavigate();
   const isPayment = type === 'receive' || type === 'repay';
   const direction = type === 'receive' || type === 'lend' ? 'lent' : 'borrowed';
-  const people = useLoad(() => api('/people'));
-  const loans = useLoad(() => api('/loans'));
+  const people = useLoad('/people');
+  const loans = useLoad('/loans');
 
   const [personId, setPersonId] = useState(preferredPerson || '');
   const [newName, setNewName] = useState('');
@@ -121,7 +103,9 @@ function LoanEntry({ type, today, preferredPerson }) {
     return people.data.filter((p) => ids.has(p.id));
   }, [people.data, loans.data, isPayment, direction]);
 
-  if (people.loading || loans.loading) return <Loading />;
+  const failed = (!people.data && people.error) || (!loans.data && loans.error);
+  if (failed) return <ErrorBox error={failed} retry={() => { people.reload(); loans.reload(); }} />;
+  if (!people.data || !loans.data) return <Loading />;
 
   const save = async (e) => {
     e.preventDefault();
@@ -154,12 +138,11 @@ function LoanEntry({ type, today, preferredPerson }) {
 
   return (
     <form onSubmit={save}>
-      <h2>{t(`t_${type}`)}</h2>
       <Field label={t('person')}>
         <select className="input" value={personId} onChange={(e) => setPersonId(e.target.value)}>
           <option value="">{t('choose')}</option>
           {candidates.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          {!isPayment && <option value="new">＋ {t('new_person')}</option>}
+          {!isPayment && <option value="new">+ {t('new_person')}</option>}
         </select>
       </Field>
       {personId === 'new' && <Field label={t('name')}><input className="input" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} /></Field>}
@@ -183,12 +166,12 @@ function LoanEntry({ type, today, preferredPerson }) {
       {!isPayment && (
         <>
           <button type="button" className="btn secondary" onClick={() => setShowTerms(!showTerms)} style={{ marginBottom: 12 }}>
-            {showTerms ? '▾' : '▸'} {t('terms')}: {terms.rate}% {terms.period === 'month' ? t('per_month') : t('per_year')}
+            {showTerms ? <ChevronDown /> : <ChevronRight />} {t('terms')}: {terms.rate}% {terms.period === 'month' ? t('per_month') : t('per_year')}
           </button>
           {showTerms && <div className="card"><TermsForm value={terms} onChange={setTerms} /></div>}
         </>
       )}
-      <button className="btn" disabled={busy || !personId || (personId === 'new' && !newName.trim())}>{t('save')}</button>
+      <Button busy={busy} disabled={!personId || (personId === 'new' && !newName.trim())}>{t('save')}</Button>
     </form>
   );
 }

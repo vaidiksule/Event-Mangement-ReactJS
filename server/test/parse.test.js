@@ -133,3 +133,50 @@ test('the whole nightly sentence', () => {
   assert.deepEqual(items.map((i) => i.kind), ['receive', 'repay', 'expense', 'expense']);
   assert.equal(items[3].category, 'Medical');
 });
+
+test('spoken number words, including compound ones', () => {
+  assert.equal(amt('atharah sau'), R(1800));
+  assert.equal(amt('pandrah hazaar'), R(15000));
+  assert.equal(amt('paanch hazaar do sau'), R(5200));
+  assert.equal(amt('ek lakh pachees hazaar paanch sau'), R(125500));
+  assert.equal(amt('1 lakh 25 hazaar'), R(125000));
+  assert.equal(amt('sadhe teen hazaar'), R(3500));
+  assert.equal(amt('sava lakh'), R(125000));
+  assert.equal(amt('paune do lakh'), R(175000));
+  assert.equal(amt('twenty five thousand'), R(25000));
+  assert.equal(amt('do hazaar pachas'), R(2050));
+  assert.equal(amt('paanch hazaar do'), R(5000)); // "do" = give
+  assert.equal(amt('अठारह सौ'), R(1800));
+  assert.equal(amt('डेढ़ लाख'), R(150000));
+  assert.equal(amt('doodh pachas'), R(50));
+  assert.equal(amt('Sattar ne kuch diya'), undefined); // a name, not 70
+  assert.equal(amt('constructor toString'), undefined);
+});
+
+const brief = (text, c = ctx) => parseQuickEntry(text, c).items.map((i) => [i.kind, i.amount / 100, i.new_person_name ?? i.person_id ?? i.category]);
+
+test('spoken text without commas becomes separate entries', () => {
+  const empty = { ...ctx, people: [], loans: [] };
+  assert.deepEqual(brief('Suresh ko paanch hazaar diye hotel mein atharah sau kharcha Kishor ne pandrah hazaar udaar diye.', empty), [
+    ['lend', 5000, 'Suresh'], ['expense', 1800, 'Hotel & Eating out'], ['borrow', 15000, 'Kishor'],
+  ]);
+  assert.deepEqual(brief('Suresh ne 5000 diye hotel mein 1800 kharcha Mohan ko 2000 diye'), [['receive', 5000, 2], ['expense', 1800, 'Hotel & Eating out'], ['repay', 2000, 4]]);
+  assert.deepEqual(brief('petrol 500 doodh 60 dawai 350').map((x) => x[1]), [500, 60, 350]);
+  assert.deepEqual(brief('500 petrol 60 doodh'), [['expense', 500, 'Travel & Fuel'], ['expense', 60, 'Food & Groceries']]);
+  assert.deepEqual(brief('500 ka petrol 60 ka doodh'), [['expense', 500, 'Travel & Fuel'], ['expense', 60, 'Food & Groceries']]);
+  assert.deepEqual(brief('5000 Suresh ne diye hotel 1800'), [['receive', 5000, 2], ['expense', 1800, 'Hotel & Eating out']]);
+  assert.deepEqual(brief('received 5000 from Suresh Jadhav paid 300 for petrol'), [['receive', 5000, 2], ['expense', 300, 'Travel & Fuel']]);
+  assert.deepEqual(brief('Suresh gave 5000 spent 1800 on hotel lent Sita 15000'), [['receive', 5000, 2], ['expense', 1800, 'Hotel & Eating out'], ['lend', 15000, 5]]);
+  assert.deepEqual(brief('सुरेश को पांच हज़ार दिए होटल में अठारह सौ खर्चा', empty), [['lend', 5000, 'सुरेश'], ['expense', 1800, 'Hotel & Eating out']]);
+});
+
+test('a spoken "kal" covers the entries after it; the clause keeps the words as said', () => {
+  const { items } = parse('kal hotel 500 petrol 300 aaj doodh 60');
+  assert.deepEqual(items.map((i) => i.date), ['2025-03-09', '2025-03-09', '2025-03-10']);
+  assert.equal(parse('Suresh ne 5000 diye Hotel 1800').items[1].clause, 'Hotel 1800');
+});
+
+test('the word after the person decides the direction', () => {
+  assert.equal(parse('Papa ne Suresh ko 5000 udhar diye').items[0].kind, 'lend');
+  assert.equal(parse('maine Mohan ko 2000 diye').items[0].kind, 'repay');
+});

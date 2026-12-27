@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CircleHelp, FileUp, Lock, TriangleAlert } from 'lucide-react';
 import { api, uploadStatement } from '../api.js';
 import { useI18n } from '../i18n.jsx';
 import { useMeta } from '../meta.js';
-import { Page, Field, Loading, useLoad, useToast } from '../ui.jsx';
+import { Button, ErrorBox, Page, Field, Loading, useLoad, useToast } from '../ui.jsx';
 import { money, fmtShort } from '../format.js';
 
 const KINDS_IN = ['receive', 'borrow', 'income', 'ignore'];
@@ -46,8 +47,8 @@ export default function Import() {
   const [account, setAccount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const people = useLoad(() => api('/people'));
-  const loans = useLoad(() => api('/loans'));
+  const people = useLoad('/people');
+  const loans = useLoad('/loans');
 
   const read = async (f, opts = {}) => {
     setBusy(true);
@@ -104,7 +105,9 @@ export default function Import() {
     } catch { setBusy(false); toast(t('err_generic'), 'err'); }
   };
 
-  if (people.loading || loans.loading) return <Page title={t('imp_title')} back="/add"><Loading /></Page>;
+  const failed = (!people.data && people.error) || (!loans.data && loans.error);
+  if (failed) return <Page title={t('imp_title')} back="/add"><ErrorBox error={failed} retry={() => { people.reload(); loans.reload(); }} /></Page>;
+  if (!people.data || !loans.data) return <Page title={t('imp_title')} back="/add"><Loading /></Page>;
 
   return (
     <Page title={t('imp_title')} back="/add">
@@ -112,14 +115,13 @@ export default function Import() {
         <>
           <div className="card small">{t('imp_intro')}</div>
           <input ref={fileRef} type="file" hidden accept=".csv,.xlsx,.pdf,.txt,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={pick} />
-          <button className="btn" disabled={busy} onClick={() => fileRef.current?.click()}>📄 {t('imp_choose')}</button>
-          {busy && <Loading />}
+          <Button busy={busy} busyText={t('imp_reading')} onClick={() => fileRef.current?.click()}><FileUp /> {t('imp_choose')}</Button>
           {file && <div className="small muted">{file.name}</div>}
           {error && error !== 'password_wrong' && <div className="card bad">{t(`imp_err_${error}`)}</div>}
 
           {need === 'password' && (
             <section className="card stack">
-              <strong>🔒 {t('imp_password')}</strong>
+              <strong><Lock /> {t('imp_password')}</strong>
               <div className="small muted">{t('imp_password_hint')}</div>
               {error === 'password_wrong' && <div className="small bad">{t('imp_err_password_wrong')}</div>}
               <input className="input" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} aria-label={t('imp_password')} />
@@ -150,7 +152,7 @@ export default function Import() {
         <>
           <div className="card small">
             <div>{t('imp_found', { n: result.total })}{result.alreadyImported > 0 && ` · ${t('imp_already', { n: result.alreadyImported })}`}</div>
-            {result.warnings.includes('direction_guessed') && <div className="warn">⚠️ {t('imp_warn_direction')}</div>}
+            {result.warnings.includes('direction_guessed') && <div className="warn"><TriangleAlert /> {t('imp_warn_direction')}</div>}
             <div className="muted">{t('imp_review_hint')}</div>
           </div>
           <Field label={t('imp_account')} hint={t('imp_account_hint')}>
@@ -161,7 +163,7 @@ export default function Import() {
             <Row key={r.fingerprint} r={r} people={people.data} loans={loans.data} categories={meta.categories} onChange={(p) => patch(r.fingerprint, p)} t={t} lang={lang} />
           ))}
           <div className="stack">
-            <button className="btn" disabled={busy || chosen.length === 0 || blocked > 0} onClick={save}>{t('imp_save', { n: chosen.length })}</button>
+            <Button busy={busy} disabled={chosen.length === 0 || blocked > 0} onClick={save}>{t('imp_save', { n: chosen.length })}</Button>
             {blocked > 0 && <div className="small warn">{t('imp_blocked', { n: blocked })}</div>}
             <button className="btn secondary" onClick={() => { setRows(null); setResult(null); setFile(null); }}>{t('imp_other_file')}</button>
           </div>
@@ -203,19 +205,19 @@ function Row({ r, people, loans, categories, onChange, t, lang }) {
 
   return (
     <section className="card stack" style={{ borderColor: border, opacity: r.selected ? 1 : 0.7 }}>
-      <label className="row between" style={{ alignItems: 'flex-start', gap: 10 }}>
-        <input type="checkbox" checked={r.selected} onChange={(e) => onChange({ selected: e.target.checked })} aria-label={t('imp_include')} style={{ marginTop: 4 }} />
+      <label className="row tick">
+        <input type="checkbox" checked={r.selected} onChange={(e) => onChange({ selected: e.target.checked })} aria-label={t('imp_include')} />
         <span style={{ flex: 1, minWidth: 0 }}>
-          <strong className={inbound ? 'good' : ''}>{inbound ? '＋' : '−'}{money(r.amount)}</strong>
+          <strong className={inbound ? 'good' : ''}>{inbound ? '+' : '−'}{money(r.amount)}</strong>
           <span className="small muted"> · {fmtShort(r.date, lang)}</span>
           <div className="small" style={{ overflowWrap: 'anywhere' }}>{r.description || r.counterparty}</div>
         </span>
       </label>
 
       {r.duplicate && (
-        <div className="small warn">⚠️ {t('imp_dup', { d: fmtShort(r.duplicate.date, lang), who: r.duplicate.person_name || r.duplicate.category || t(`k_${r.duplicate.kind}`) })}</div>
+        <div className="small warn"><TriangleAlert /> {t('imp_dup', { d: fmtShort(r.duplicate.date, lang), who: r.duplicate.person_name || r.duplicate.category || t(`k_${r.duplicate.kind}`) })}</div>
       )}
-      {r.suggestion.candidates.length > 0 && !r.person_id && <div className="small warn">❓ {t('i_person_ambiguous', { name: '' })}</div>}
+      {r.suggestion.candidates.length > 0 && !r.person_id && <div className="small warn"><CircleHelp /> {t('i_person_ambiguous', { name: '' })}</div>}
       {r.suggestion.issues.includes('unknown_sender') && <div className="small muted">{t('imp_unknown_sender')}</div>}
 
       {r.selected && (
@@ -251,7 +253,7 @@ function Row({ r, people, loans, categories, onChange, t, lang }) {
           )}
           {r.kind === 'income' && <input className="input" placeholder={t('category')} value={r.category} onChange={(e) => onChange({ category: e.target.value })} />}
           {r.suggestion.key && (
-            <label className="small row" style={{ gap: 8 }}>
+            <label className="small row tick">
               <input type="checkbox" checked={r.remember} onChange={(e) => onChange({ remember: e.target.checked })} />
               {t('imp_remember', { who: r.suggestion.key.toLowerCase() })}
             </label>

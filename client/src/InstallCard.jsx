@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Smartphone, TriangleAlert } from 'lucide-react';
 import { useI18n } from './i18n.jsx';
 
 const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -31,9 +32,9 @@ export default function InstallCard() {
         <div className="good">✓ {t('install_done')}</div>
       ) : (
         <>
-          {canPrompt && <button className="btn" onClick={install}>📲 {t('install_button')}</button>}
+          {canPrompt && <button className="btn" onClick={install}><Smartphone /> {t('install_button')}</button>}
           <div className="small">{ios ? t('install_ios') : t('install_android')}</div>
-          {!isSecure() && <div className="small warn">⚠️ {t('install_http')}</div>}
+          {!isSecure() && <div className="small warn"><TriangleAlert /> {t('install_http')}</div>}
         </>
       )}
     </section>

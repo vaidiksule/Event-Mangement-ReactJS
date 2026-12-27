@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Download, Upload } from 'lucide-react';
 import { api, setToken } from '../api.js';
 import { useI18n } from '../i18n.jsx';
 import { useMeta } from '../meta.js';
@@ -80,9 +81,9 @@ export default function Settings() {
         <h2>{t('backup')}</h2>
         <div className="hint">{t('backup_hint')}</div>
         <div className="small">{copy ? t('phone_copy', { d: fmtDate(copy.day, lang) }) : t('phone_copy_none')}</div>
-        <button className="btn secondary" disabled={busy} onClick={backupNow}>⬇️ {t('download_backup')}</button>
+        <button className="btn secondary" disabled={busy} onClick={backupNow}><Download /> {t('download_backup')}</button>
         <input ref={restoreRef} type="file" hidden accept=".json,.gz,application/json,application/gzip" onChange={restore} />
-        <button className="btn secondary" disabled={busy} onClick={() => restoreRef.current?.click()}>⬆️ {t('restore')}</button>
+        <button className="btn secondary" disabled={busy} onClick={() => restoreRef.current?.click()}><Upload /> {t('restore')}</button>
         <button className="btn secondary" onClick={async () => { try { await api('/close', { method: 'POST' }); toast(t('saved')); } catch { toast(t('err_generic'), 'err'); } }}>{t('run_close')}</button>
       </section>
 

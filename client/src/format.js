@@ -38,6 +38,9 @@ export function shiftMonth(month, n) {
   return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
 }
 
+/** Today in India, the same day the server uses. */
+export const todayIndia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
 export function todayLocal() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');

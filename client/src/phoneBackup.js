@@ -1,6 +1,6 @@
 // Copies of the whole khaata kept on this phone (in the browser's own storage), so the records survive even if
 // the online database is lost. A fresh copy is taken when the app is opened, at most once a day.
-import { api, getToken, ApiError } from './api.js';
+import { api, getToken, ApiError, clearCache } from './api.js';
 import { todayLocal } from './format.js';
 
 const KEEP = 7;
@@ -60,4 +60,5 @@ export async function restoreFile(file) {
   }
   const res = await fetch('/api/restore', { method: 'POST', headers, body });
   if (!res.ok) throw new ApiError(res.status, 'restore failed');
+  clearCache();
 }

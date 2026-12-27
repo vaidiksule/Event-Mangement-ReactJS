@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Routes, Route, Navigate, NavLink, useLocation } from 'react-router-dom';
-import { api, getToken, setToken } from './api.js';
+import { House, Users, Plus, ReceiptIndianRupee, ChartColumn, Settings2, Download } from 'lucide-react';
+import { api, getToken, load, preload, setToken } from './api.js';
 import { I18nProvider, useI18n } from './i18n.jsx';
-import { ToastProvider, Loading } from './ui.jsx';
+import { Button, ToastProvider, TopProgress } from './ui.jsx';
 import Login from './pages/Login.jsx';
 import Home from './pages/Home.jsx';
 import People from './pages/People.jsx';
@@ -14,25 +15,27 @@ import Expenses from './pages/Expenses.jsx';
 import Reports from './pages/Reports.jsx';
 import Register from './pages/Register.jsx';
 import Settings from './pages/Settings.jsx';
-import QuickEntry from './pages/QuickEntry.jsx';
 import { MetaContext } from './meta.js';
 import { dailyCopy, latestCopy, downloadCopy } from './phoneBackup.js';
+import { todayIndia } from './format.js';
 
 function Tabs() {
   const { t } = useI18n();
   const items = [
-    ['/', '🏠', t('nav_home'), true],
-    ['/people', '👥', t('nav_people')],
-    ['/add', '＋', t('nav_add'), false, 'plus'],
-    ['/expenses', '🧾', t('nav_expenses')],
-    ['/reports', '📊', t('nav_reports')],
+    ['/', House, t('nav_home'), true],
+    ['/people', Users, t('nav_people')],
+    ['/add', Plus, t('nav_add'), false, 'plus'],
+    ['/expenses', ReceiptIndianRupee, t('nav_expenses')],
+    ['/reports', ChartColumn, t('nav_reports')],
+    ['/settings', Settings2, t('nav_settings'), false, 'wideonly'],
   ];
   return (
     <div className="tabs">
       <nav>
-        {items.map(([to, ico, label, end, cls]) => (
+        <div className="brand"><img src="/icon.svg" alt="" /> Sule Khaata</div>
+        {items.map(([to, Icon, label, end, cls]) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => `${cls || ''} ${isActive ? 'on' : ''}`}>
-            <span className="ico">{ico}</span>
+            <span className="ico"><Icon /></span>
             <span>{label}</span>
           </NavLink>
         ))}
@@ -49,22 +52,29 @@ function Shell() {
   const location = useLocation();
 
   const loadMeta = useCallback(async () => {
-    const m = await api('/meta');
+    const m = await load('/meta'); // changes empty what was kept, so this is never old
     setMeta(m);
     try {
       if (!localStorage.getItem('sk_lang')) setLang(m.settings.language);
     } catch { /* storage blocked */ }
     setPhase('ready');
-    dailyCopy();
+    // Ready before they are needed. The backup copy waits so it does not slow the first screen.
+    preload('/people', '/loans');
+    setTimeout(dailyCopy, 4000);
   }, [setLang]);
 
   const boot = useCallback(async () => {
     try {
+      if (getToken()) {
+        // Already logged in on this phone: ask for everything the first screen needs in one go.
+        const day = todayIndia();
+        preload('/meta', `/dashboard?month=${day.slice(0, 7)}`, `/entries?from=${day}&to=${day}`);
+        try { return await loadMeta(); } catch (err) { if (err.status !== 401) throw err; }
+      }
       const status = await api('/auth/status');
       setNeedCode(!!status.setupCode);
       if (!status.pinSet) return setPhase('setup');
-      if (!getToken()) return setPhase('login');
-      await loadMeta();
+      setPhase('login');
     } catch (err) {
       setPhase(err.status === 401 ? 'login' : 'offline');
     }
@@ -77,7 +87,7 @@ function Shell() {
     return () => window.removeEventListener('sk-unauth', h);
   }, [boot]);
 
-  if (phase === 'loading') return <Loading />;
+  if (phase === 'loading') return <Splash />;
   if (phase === 'offline') return <OfflineScreen retry={boot} />;
   if (phase === 'setup' || phase === 'login') {
     return <Login mode={phase} needCode={needCode} onDone={async (token) => { setToken(token); await loadMeta(); }} />;
@@ -98,7 +108,7 @@ function Shell() {
           <Route path="/people/:id" element={<PersonPage />} />
           <Route path="/loans/:id" element={<LoanPage />} />
           <Route path="/add" element={<AddEntry />} />
-          <Route path="/quick" element={<QuickEntry />} />
+          <Route path="/quick" element={<Navigate to="/add" replace />} />
           <Route path="/import" element={<Import />} />
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/reports" element={<Reports />} />
@@ -112,16 +122,22 @@ function Shell() {
   );
 }
 
+function Splash() {
+  const { t } = useI18n();
+  return <div className="splash"><img src="/icon.svg" alt="" /><span className="spinner" role="status" aria-label={t('loading')} /></div>;
+}
+
 function OfflineScreen({ retry }) {
   const { t } = useI18n();
   const [copy, setCopy] = useState(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => { latestCopy().then(setCopy); }, []);
   return (
     <div className="login stack">
       <h1>Sule Khaata</h1>
       <p className="muted">{t('err_offline')}</p>
-      <button className="btn" onClick={retry}>{t('retry')}</button>
-      {copy && <button className="btn secondary" onClick={() => downloadCopy(copy)}>⬇️ {t('save_phone_copy', { d: copy.day })}</button>}
+      <Button busy={busy} busyText={t('connecting')} onClick={async () => { setBusy(true); await retry(); setBusy(false); }}>{t('retry')}</Button>
+      {copy && <button className="btn secondary" onClick={() => downloadCopy(copy)}><Download /> {t('save_phone_copy', { d: copy.day })}</button>}
     </div>
   );
 }
@@ -130,6 +146,7 @@ export default function App() {
   return (
     <I18nProvider>
       <ToastProvider>
+        <TopProgress />
         <Shell />
       </ToastProvider>
     </I18nProvider>
