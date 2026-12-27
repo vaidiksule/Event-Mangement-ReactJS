@@ -10,7 +10,7 @@ const used = new Set([...src.matchAll(/\bt\('([a-z_0-9]+)'/g)].map((m) => m[1]))
 for (const k of ['payment', 'disbursement', 'interest', 'penalty', 'waiver']) used.add(`k_${k}`);
 for (const k of ['receive', 'lend', 'expense', 'repay', 'borrow', 'income']) used.add(`t_${k}`);
 for (const k of ['none', 'manual', 'fixed', 'percent']) used.add(`penalty_hint_${k}`);
-for (const k of ['person_ambiguous', 'person_unknown', 'loan_ambiguous', 'no_open_loan', 'category_guess', 'lend_new_or_topup', 'lend_or_repay']) used.add(`i_${k}`);
+for (const k of ['person_ambiguous', 'person_unknown', 'loan_ambiguous', 'category_guess', 'lend_new_or_topup', 'lend_or_repay']) used.add(`i_${k}`);
 
 for (const k of ['xls_unsupported', 'no_transactions', 'bad_file', 'too_big', 'generic', 'password_wrong']) used.add(`imp_err_${k}`);
 for (const k of ['date', 'desc', 'debit', 'credit', 'amount', 'type']) used.add(`imp_col_${k}`);

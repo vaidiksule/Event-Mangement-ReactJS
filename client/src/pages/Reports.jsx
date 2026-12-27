@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BookText } from 'lucide-react';
 import { api } from '../api.js';
 import { useI18n } from '../i18n.jsx';
 import { useMeta } from '../meta.js';
@@ -27,7 +28,7 @@ function Trend({ trend, lang, t }) {
           </div>
         ))}
       </div>
-      <div className="legend"><span><i style={{ background: 'var(--in)' }} />{t('money_in')}</span><span><i style={{ background: 'var(--out)' }} />{t('money_out')}</span></div>
+      <div className="legend"><span><i style={{ background: 'var(--in)' }} />{t('money_in')}</span><span><i style={{ background: 'var(--spent)' }} />{t('money_out')}</span></div>
     </>
   );
 }
@@ -36,10 +37,10 @@ export default function Reports() {
   const { t, lang } = useI18n();
   const { meta } = useMeta();
   const [month, setMonth] = useState(meta.today.slice(0, 7));
-  const { data, error, loading, reload } = useLoad(() => api(`/dashboard?month=${month}`), [month]);
+  const { data, error, loading, reload } = useLoad(`/dashboard?month=${month}`);
 
   return (
-    <Page title={t('nav_reports')} action={<Link to="/register" className="iconbtn" aria-label={t('register')}>📒</Link>}>
+    <Page title={t('nav_reports')} action={<Link to="/register" className="iconbtn" aria-label={t('register')}><BookText /></Link>}>
       <MonthNav month={month} onChange={setMonth} />
       {loading && !data ? <Loading /> : error ? <ErrorBox error={error} retry={reload} /> : (() => {
         const m = data.thisMonth;
@@ -47,9 +48,9 @@ export default function Reports() {
         return (
           <>
             <div className="grid2">
-              <Stat label={t('money_in')} tone="good" value={money(m.in)} />
-              <Stat label={t('money_out')} tone="bad" value={money(m.out)} />
               <Stat hero label={t('net')} value={money(m.in - m.out)} />
+              <Stat label={t('money_in')} tone="good" value={money(m.in)} />
+              <Stat label={t('money_out')} value={money(m.out)} />
               <Stat label={t('interest_received')} tone="good" value={money(m.interestReceived + m.penaltyReceived)} />
             </div>
 

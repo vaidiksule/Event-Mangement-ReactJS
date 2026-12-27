@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { ArrowDownLeft, ArrowUpRight, Plus, RefreshCw, Scissors, Settings2, TriangleAlert } from 'lucide-react';
 import { api } from '../api.js';
 import { useI18n } from '../i18n.jsx';
 import { useMeta } from '../meta.js';
-import { Page, Stat, Loading, ErrorBox, Modal, Field, AmountInput, useLoad, useToast } from '../ui.jsx';
+import { Button, Page, Stat, Loading, ErrorBox, Modal, Field, AmountInput, useLoad, useToast } from '../ui.jsx';
 import TermsForm, { termsFromLoan, termsToPayload } from '../TermsForm.jsx';
 import { money, fmtDate, fmtShort, parseRupees, toRupeeText } from '../format.js';
 
@@ -14,7 +15,7 @@ export default function LoanPage() {
   const { t, lang } = useI18n();
   const { meta } = useMeta();
   const toast = useToast();
-  const { data, error, loading, reload } = useLoad(() => api(`/loans/${id}`), [id]);
+  const { data, error, loading, reload } = useLoad(`/loans/${id}`);
   const [modal, setModal] = useState(null); // 'terms' | {entry} | 'topup' | 'penalty' | 'waiver'
 
   const done = (msg) => { setModal(null); reload(); if (msg) toast(msg); };
@@ -27,7 +28,7 @@ export default function LoanPage() {
 
   return (
     <Page title={loan.person.name} back={`/people/${loan.person_id}`}
-      action={<button className="iconbtn" aria-label={t('terms')} onClick={() => setModal('terms')}>⚙️</button>}>
+      action={<button className="iconbtn" aria-label={t('terms')} onClick={() => setModal('terms')}><Settings2 /></button>}>
       <div className="small muted" style={{ margin: '-4px 0 8px' }}>
         {lent ? t('we_lent') : t('we_borrowed')} · {t('since', { d: fmtDate(loan.start_date, lang) })} · {loan.rate_percent}% {loan.rate_period === 'month' ? t('per_month') : t('per_year')}
         {loan.interest_type === 'compound' ? ` · ${t('compound')}` : ''} {loan.status === 'closed' && <span className="badge">{t('closed')}</span>}
@@ -43,10 +44,10 @@ export default function LoanPage() {
 
       {loan.status === 'active' && (
         <div className="grid2" style={{ marginTop: 12 }}>
-          <button className="btn" onClick={() => setModal('payment')}>{lent ? `⬇️ ${t('t_receive')}` : `⬆️ ${t('t_repay')}`}</button>
-          <button className="btn secondary" onClick={() => setModal('topup')}>{lent ? `➕ ${t('add_more_lent')}` : `➕ ${t('add_more_borrowed')}`}</button>
-          <button className="btn secondary small" onClick={() => setModal('penalty')}>⚠️ {t('add_penalty')}</button>
-          <button className="btn secondary small" onClick={() => setModal('waiver')}>✂️ {t('add_waiver')}</button>
+          <button className="btn" onClick={() => setModal('payment')}>{lent ? <><ArrowDownLeft /> {t('t_receive')}</> : <><ArrowUpRight /> {t('t_repay')}</>}</button>
+          <button className="btn secondary" onClick={() => setModal('topup')}><Plus /> {lent ? t('add_more_lent') : t('add_more_borrowed')}</button>
+          <button className="btn secondary small" onClick={() => setModal('penalty')}><TriangleAlert /> {t('add_penalty')}</button>
+          <button className="btn secondary small" onClick={() => setModal('waiver')}><Scissors /> {t('add_waiver')}</button>
         </div>
       )}
 
@@ -63,7 +64,7 @@ export default function LoanPage() {
                 <tr key={r.id} className="tap" onClick={() => setModal({ entry: r })}>
                   <td className="num">{fmtShort(r.date, lang)}</td>
                   <td>
-                    {t(KIND_LABEL[r.kind])}{r.system ? ' ⟲' : ''}
+                    {t(KIND_LABEL[r.kind])}{r.system ? <RefreshCw className="auto" aria-hidden="true" /> : ''}
                     {r.alloc && <div className="small muted">{allocText(r.alloc, t)}</div>}
                     {r.note && !r.system && <div className="small muted">{r.note}</div>}
                   </td>
@@ -75,7 +76,7 @@ export default function LoanPage() {
             })}
           </tbody>
         </table>
-        <div className="small muted" style={{ marginTop: 8 }}>⟲ {t('auto_hint')}</div>
+        <div className="small muted" style={{ marginTop: 8 }}><RefreshCw className="auto" aria-hidden="true" /> {t('auto_hint')}</div>
       </section>
 
       {modal === 'terms' && <TermsModal loan={loan} onClose={() => setModal(null)} onSaved={(m) => done(m || t('saved'))} />}
@@ -122,7 +123,7 @@ function QuickEntry({ loan, kind, today, onClose, onSaved }) {
         <AmountInput big autoFocus label={t('amount')} value={amount} onChange={setAmount} />
         <Field label={t('date')}><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label={t('note')}><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-        <button className="btn" disabled={busy}>{t('save')}</button>
+        <Button busy={busy}>{t('save')}</Button>
       </form>
     </Modal>
   );
@@ -179,7 +180,7 @@ function TermsModal({ loan, onClose, onSaved }) {
       <div className="hint">{t('terms_note')}</div>
       <TermsForm value={terms} onChange={setTerms} />
       <div className="stack">
-        <button className="btn" disabled={busy} onClick={() => patch(termsToPayload(terms))}>{t('save')}</button>
+        <Button busy={busy} onClick={() => patch(termsToPayload(terms))}>{t('save')}</Button>
         <button className="btn secondary" disabled={busy} onClick={recalc}>{t('recalculate')}</button>
         {loan.status === 'active'
           ? <button className="btn secondary" disabled={busy} onClick={() => patch({ status: 'closed' })}>{t('close_loan')}</button>

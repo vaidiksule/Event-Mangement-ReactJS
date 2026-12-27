@@ -77,8 +77,7 @@ export async function syncLoan(db, loanId, asOf = todayStr()) {
 
 /** Checks every active loan with two queries, and only opens a transaction for the ones that need a change. */
 export async function syncAll(db, asOf = todayStr()) {
-  const loans = await db.all("SELECT * FROM khaata.loans WHERE status = 'active'");
-  const entries = await entriesByLoan(db);
+  const [loans, entries] = await Promise.all([db.all("SELECT * FROM khaata.loans WHERE status = 'active'"), entriesByLoan(db)]);
   for (const loan of loans) {
     if (!nothingToDo(planSync(loan, entries.get(loan.id) ?? [], asOf))) await syncLoan(db, loan.id, asOf);
   }
@@ -91,9 +90,12 @@ export const freezeHistory = (db, loanId) =>
 
 /** Loans with their person and current totals. `where` filters the loans, e.g. 'person_id = ?'. */
 export async function loansWithSummary(db, today = todayStr(), where = 'true', ...args) {
-  const loans = await db.all(`SELECT * FROM khaata.loans WHERE ${where} ORDER BY status, start_date DESC, id`, ...args);
-  const people = new Map((await db.all('SELECT id, name, phone FROM khaata.people')).map((p) => [p.id, p]));
-  const entries = await entriesByLoan(db);
+  const [loans, everyone, entries] = await Promise.all([
+    db.all(`SELECT * FROM khaata.loans WHERE ${where} ORDER BY status, start_date DESC, id`, ...args),
+    db.all('SELECT id, name, phone FROM khaata.people'),
+    entriesByLoan(db),
+  ]);
+  const people = new Map(everyone.map((p) => [p.id, p]));
   return loans.map((loan) => {
     const { rows, ...summary } = summarize(loan, entries.get(loan.id) ?? [], today);
     return { ...loan, person: people.get(loan.person_id), summary };
@@ -101,8 +103,11 @@ export async function loansWithSummary(db, today = todayStr(), where = 'true', .
 }
 
 export async function loanDetail(db, loan, today = todayStr()) {
-  const person = await db.get('SELECT id, name, phone, notes FROM khaata.people WHERE id = ?', loan.person_id);
-  const { rows, ...summary } = summarize(loan, await loanEntries(db, loan.id), today);
+  const [person, entries] = await Promise.all([
+    db.get('SELECT id, name, phone, notes FROM khaata.people WHERE id = ?', loan.person_id),
+    loanEntries(db, loan.id),
+  ]);
+  const { rows, ...summary } = summarize(loan, entries, today);
   return { ...loan, person, summary, rows };
 }
 
@@ -110,8 +115,12 @@ export const getCategories = (db) => getSetting(db, 'categories', DEFAULT_CATEGO
 
 /** Everything the dashboard needs, computed from the ledger. */
 export async function dashboard(db, month, today = todayStr()) {
-  const loans = await db.all('SELECT * FROM khaata.loans ORDER BY id');
-  const entries = await entriesByLoan(db);
+  const [loans, entries, everyone, household] = await Promise.all([
+    db.all('SELECT * FROM khaata.loans ORDER BY id'),
+    entriesByLoan(db),
+    db.all('SELECT id, name FROM khaata.people'),
+    db.all("SELECT * FROM khaata.entries WHERE NOT voided AND kind IN ('expense','income')"),
+  ]);
   const byMonth = new Map(); // 'YYYY-MM' -> bucket
   const bucket = (m) => {
     if (!byMonth.has(m)) {
@@ -131,7 +140,7 @@ export async function dashboard(db, month, today = todayStr()) {
   };
   const overdue = [];
   const upcoming = [];
-  const people = new Map((await db.all('SELECT id, name FROM khaata.people')).map((p) => [p.id, p.name]));
+  const people = new Map(everyone.map((p) => [p.id, p.name]));
 
   for (const loan of loans) {
     const { state, rows } = replay(loan, entries.get(loan.id) ?? []);
@@ -175,7 +184,7 @@ export async function dashboard(db, month, today = todayStr()) {
   }
 
   const cats = new Map();
-  for (const e of await db.all("SELECT * FROM khaata.entries WHERE NOT voided AND kind IN ('expense','income')")) {
+  for (const e of household) {
     const b = bucket(e.date.slice(0, 7));
     if (e.kind === 'expense') {
       b.out += e.amount;

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
+import { ArrowDownLeft, ArrowUpRight, Pencil, Phone } from 'lucide-react';
 import { api } from '../api.js';
 import { useI18n } from '../i18n.jsx';
 import { Page, Loading, ErrorBox, Empty, Modal, Field, useLoad, useToast } from '../ui.jsx';
@@ -10,23 +11,23 @@ export default function PersonPage() {
   const { t, lang } = useI18n();
   const toast = useToast();
   const navigate = useNavigate();
-  const { data, error, loading, reload } = useLoad(() => api(`/people/${id}`), [id]);
+  const { data, error, loading, reload } = useLoad(`/people/${id}`);
   const [editing, setEditing] = useState(false);
 
   return (
-    <Page title={data?.name || '…'} back="/people" action={data && <button className="iconbtn" aria-label={t('edit')} onClick={() => setEditing(true)}>✏️</button>}>
+    <Page title={data?.name || '…'} back="/people" action={data && <button className="iconbtn" aria-label={t('edit')} onClick={() => setEditing(true)}><Pencil /></button>}>
       {loading && !data ? <Loading /> : error ? <ErrorBox error={error} retry={reload} /> : (
         <>
           {(data.phone || data.notes) && (
             <div className="card">
-              {data.phone && <div><a href={`tel:${data.phone}`}>📞 {data.phone}</a></div>}
+              {data.phone && <div><a href={`tel:${data.phone}`}><Phone /> {data.phone}</a></div>}
               {data.notes && <div className="muted" style={{ marginTop: 6 }}>{data.notes}</div>}
             </div>
           )}
 
           <div className="grid2">
-            <button className="btn" onClick={() => navigate(`/add?type=lend&person=${data.id}`)}>⬆️ {t('t_lend')}</button>
-            <button className="btn secondary" onClick={() => navigate(`/add?type=borrow&person=${data.id}`)}>⬇️ {t('t_borrow')}</button>
+            <button className="btn" onClick={() => navigate(`/add?type=lend&person=${data.id}`)}><ArrowUpRight /> {t('t_lend')}</button>
+            <button className="btn secondary" onClick={() => navigate(`/add?type=borrow&person=${data.id}`)}><ArrowDownLeft /> {t('t_borrow')}</button>
           </div>
 
           <section className="card">

@@ -85,8 +85,11 @@ async function openEmbedded(dir) {
 }
 
 async function migrate(db) {
-  const ready = await db.get("SELECT to_regclass('khaata.migrations') IS NOT NULL AS yes");
-  const version = ready.yes ? (await db.get('SELECT coalesce(max(version), 0) AS v FROM khaata.migrations')).v : 0;
+  // One round trip when the database is already set up, which is every start but the first.
+  const { v: version } = await db.get('SELECT coalesce(max(version), 0) AS v FROM khaata.migrations').catch((err) => {
+    if (['42P01', '3F000'].includes(err.code)) return { v: 0 }; // no such table / schema yet
+    throw err;
+  });
   if (version >= MIGRATIONS.length) return;
   const schema = await db.get("SELECT to_regnamespace('khaata') IS NOT NULL AS yes");
   // One transaction, one lock: two servers starting together cannot both apply a migration.

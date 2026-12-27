@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Printer } from 'lucide-react';
 import { api } from '../api.js';
 import { useI18n } from '../i18n.jsx';
 import { useMeta } from '../meta.js';
@@ -49,11 +50,11 @@ export default function Register() {
   const { t, lang } = useI18n();
   const { meta } = useMeta();
   const [month, setMonth] = useState(meta.today.slice(0, 7));
-  const { data, error, loading, reload } = useLoad(() => api(`/register?month=${month}`), [month]);
+  const { data, error, loading, reload } = useLoad(`/register?month=${month}`);
   const rows = data?.rows || [];
 
   return (
-    <Page title={t('register')} back="/reports" action={<button className="iconbtn noprint" aria-label={t('print')} onClick={() => window.print()}>🖨️</button>}>
+    <Page title={t('register')} back="/reports" action={<button className="iconbtn noprint" aria-label={t('print')} onClick={() => window.print()}><Printer /></button>}>
       <MonthNav month={month} onChange={setMonth} />
       {loading && !data ? <Loading /> : error ? <ErrorBox error={error} retry={reload} /> : rows.length === 0 ? <Empty>{t('no_register')}</Empty> : (
         <>

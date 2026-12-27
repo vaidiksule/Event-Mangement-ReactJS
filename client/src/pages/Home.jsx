@@ -1,11 +1,11 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api.js';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, PenLine, Percent, ReceiptIndianRupee, Scissors, Settings2, TriangleAlert, Wallet } from 'lucide-react';
 import { useI18n } from '../i18n.jsx';
 import { useMeta } from '../meta.js';
-import { Page, Stat, Loading, ErrorBox, Empty, useLoad } from '../ui.jsx';
+import { Page, Loading, ErrorBox, Empty, useLoad } from '../ui.jsx';
 import { money, fmtDate, fmtDay, daysFromToday } from '../format.js';
 
-const KIND_ICON = { payment: '⬇️', disbursement: '⬆️', interest: '➕', penalty: '⚠️', waiver: '✂️', expense: '🧾', income: '💰' };
+const ICON = { payment: ArrowDownLeft, disbursement: ArrowUpRight, interest: Percent, penalty: TriangleAlert, waiver: Scissors, expense: ReceiptIndianRupee, income: Wallet };
 
 export function entryTitle(e, t) {
   if (e.kind === 'expense') return e.category || t('k_expense');
@@ -30,27 +30,37 @@ export default function Home() {
   const { meta } = useMeta();
   const navigate = useNavigate();
   const month = meta.today.slice(0, 7);
-  const dash = useLoad(() => api(`/dashboard?month=${month}`), [month]);
-  const today = useLoad(() => api(`/entries?from=${meta.today}&to=${meta.today}`), [meta.today]);
+  const dash = useLoad(`/dashboard?month=${month}`);
+  const today = useLoad(`/entries?from=${meta.today}&to=${meta.today}`);
+
+  const due = dash.data ? dash.data.totals.lentInterestDue + dash.data.totals.lentPenaltyDue : 0;
 
   return (
-    <Page title="Sule Khaata" action={<Link to="/settings" className="iconbtn" aria-label={t('nav_settings')}>⚙️</Link>}>
-      {dash.loading && !dash.data ? <Loading /> : dash.error ? <ErrorBox error={dash.error} retry={dash.reload} /> : (
+    <Page title="Sule Khaata" action={<Link to="/settings" className="iconbtn phoneonly" aria-label={t('nav_settings')}><Settings2 /></Link>}>
+      {!dash.data && !dash.error ? <Loading /> : dash.error ? <ErrorBox error={dash.error} retry={dash.reload} /> : (
         <>
-          <div className="grid2">
-            <Stat hero label={t('to_collect')} value={money(dash.data.totals.lentTotal)}
-              sub={t('people_count', { n: dash.data.totals.activeLentCount })} />
-            <Stat label={t('interest_due')} tone={dash.data.totals.lentInterestDue + dash.data.totals.lentPenaltyDue > 0 ? 'warn' : ''}
-              value={money(dash.data.totals.lentInterestDue + dash.data.totals.lentPenaltyDue)}
-              sub={t('overdue_count', { n: dash.data.totals.overdueCount })} />
-            <Stat label={t('we_owe')} value={money(dash.data.totals.borrowedTotal)} />
-            <Stat label={t('spent_this_month')} tone="bad" value={money(dash.data.thisMonth.expenses)} />
+          <section className="hero">
+            <div className="label">{t('to_collect')}</div>
+            <div className="figure num">{money(dash.data.totals.lentTotal)}</div>
+            <div className="label">
+              {t('people_count', { n: dash.data.totals.activeLentCount })}
+              {dash.data.totals.overdueCount > 0 && ` · ${t('overdue_count', { n: dash.data.totals.overdueCount })}`}
+            </div>
+          </section>
+
+          <button type="button" className="ask" onClick={() => navigate('/add')}>
+            <PenLine /><span>{t('ask')}</span>
+          </button>
+
+          <div className="card list figures">
+            <Link to="/people"><span className="grow">{t('interest_due')}</span><strong className="num">{money(due)}</strong><ChevronRight className="more" /></Link>
+            <Link to="/people"><span className="grow">{t('we_owe')}</span><strong className="num">{money(dash.data.totals.borrowedTotal)}</strong><ChevronRight className="more" /></Link>
+            <Link to="/expenses"><span className="grow">{t('spent_this_month')}</span><strong className="num">{money(dash.data.thisMonth.expenses)}</strong><ChevronRight className="more" /></Link>
           </div>
 
-          <button className="btn" style={{ marginTop: 12 }} onClick={() => navigate('/quick')}>✍️ {t('q_title')}</button>
-          <div className="grid2" style={{ marginTop: 12 }}>
-            <button className="btn secondary" onClick={() => navigate('/add?type=receive')}>⬇️ {t('t_receive')}</button>
-            <button className="btn secondary" onClick={() => navigate('/add?type=expense')}>🧾 {t('t_expense')}</button>
+          <div className="grid2">
+            <button className="btn secondary" onClick={() => navigate('/add?type=receive')}><ArrowDownLeft /> {t('t_receive')}</button>
+            <button className="btn secondary" onClick={() => navigate('/add?type=expense')}><ReceiptIndianRupee /> {t('t_expense')}</button>
           </div>
 
           {dash.data.overdue.length > 0 && (
@@ -91,17 +101,19 @@ export default function Home() {
 
       <section className="card">
         <h2>{t('today_entries')}</h2>
-        {today.loading && !today.data ? <Loading /> : today.error ? <ErrorBox error={today.error} retry={today.reload} /> :
+        {!today.data && !today.error ? <Loading /> : today.error ? <ErrorBox error={today.error} retry={today.reload} /> :
           today.data.length === 0 ? <Empty>{t('nothing_today')}</Empty> : (
             <div className="list">
               {today.data.map((e) => {
                 const sign = entrySign(e);
+                const Icon = sign > 0 ? ArrowDownLeft : sign < 0 && e.loan_id ? ArrowUpRight : ICON[e.kind];
+                const Row = e.loan_id ? 'button' : 'div';
                 return (
-                  <div key={e.id} className="item" onClick={() => e.loan_id && navigate(`/loans/${e.loan_id}`)}>
-                    <span>{KIND_ICON[e.kind]}</span>
+                  <Row key={e.id} className="item" {...(e.loan_id ? { type: 'button', onClick: () => navigate(`/loans/${e.loan_id}`) } : {})}>
+                    <span className={`chip ${sign > 0 ? 'in' : sign < 0 ? 'out' : ''}`}><Icon /></span>
                     <div className="grow"><strong>{entryTitle(e, t)}</strong>{e.note && e.source !== 'system' && <div className="small muted">{e.note}</div>}</div>
-                    <span className={`num ${sign > 0 ? 'good' : sign < 0 ? 'bad' : ''}`}>{money(e.amount)}</span>
-                  </div>
+                    <strong className={`num ${sign > 0 ? 'good' : ''}`}>{sign > 0 ? '+' : sign < 0 ? '−' : ''}{money(e.amount)}</strong>
+                  </Row>
                 );
               })}
             </div>

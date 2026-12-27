@@ -13,7 +13,7 @@ import {
 import { monthStatement } from './engine.js';
 import { exportData, restoreData, validBackup } from './backup.js';
 import { parseQuickEntry } from './parse.js';
-import { parseStatement, ImportError } from './statements/index.js';
+import { ImportError } from './statements/util.js';
 import { review, remember } from './importer.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -103,11 +103,8 @@ export function createApp(db, {
   });
 
   api.get('/meta', async (req, res) => {
-    res.json({
-      today: today(),
-      categories: await getCategories(db),
-      settings: { language: await getSetting(db, 'language', 'en'), defaults: await getSetting(db, 'loan_defaults', {}) },
-    });
+    const [categories, language, defaults] = await Promise.all([getCategories(db), getSetting(db, 'language', 'en'), getSetting(db, 'loan_defaults', {})]);
+    res.json({ today: today(), categories, settings: { language, defaults } });
   });
 
   api.put('/settings', async (req, res) => {
@@ -126,8 +123,10 @@ export function createApp(db, {
 
   // ----- people -----
   api.get('/people', async (req, res) => {
-    const people = await db.all('SELECT * FROM khaata.people WHERE NOT archived ORDER BY lower(name), id');
-    const loans = await loansWithSummary(db, today());
+    const [people, loans] = await Promise.all([
+      db.all('SELECT * FROM khaata.people WHERE NOT archived ORDER BY lower(name), id'),
+      loansWithSummary(db, today()),
+    ]);
     res.json(
       people.map((p) => {
         const mine = loans.filter((l) => l.person_id === p.id);
@@ -339,6 +338,7 @@ export function createApp(db, {
     let mapping;
     try { mapping = req.query.mapping ? JSON.parse(String(req.query.mapping)) : undefined; } catch { throw bad('mapping must be JSON'); }
     try {
+      const { parseStatement } = await import('./statements/index.js'); // only when needed: keeps the first start quick
       const parsed = await parseStatement({ buffer, filename: String(req.query.filename || ''), password: req.get('x-statement-password') || undefined, mapping });
       const people = await db.all('SELECT id, name FROM khaata.people WHERE NOT archived');
       const r = await review(db, parsed.txns, { people, loans: await activeLoansBrief(), categories: await getCategories(db) });

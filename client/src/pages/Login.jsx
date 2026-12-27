@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useI18n } from '../i18n.jsx';
+import { Button } from '../ui.jsx';
 
 export default function Login({ mode, needCode, onDone }) {
   const { t, lang, setLang } = useI18n();
@@ -36,17 +37,17 @@ export default function Login({ mode, needCode, onDone }) {
       <h1>Sule Khaata</h1>
       <p className="muted">{setup ? t('setup_intro') : t('login_intro')}</p>
       <input className="input pin" type="password" inputMode="numeric" autoComplete="off" maxLength={12} autoFocus
-        placeholder="••••" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} aria-label="PIN" />
+        placeholder="PIN" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} aria-label="PIN" />
       {setup && (
         <input className="input pin" type="password" inputMode="numeric" autoComplete="off" maxLength={12}
-          placeholder="••••" value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))} aria-label={t('pin_repeat')} />
+          placeholder={t('pin_repeat')} value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))} aria-label={t('pin_repeat')} />
       )}
       {setup && needCode && (
         <input className="input" autoComplete="off" autoCapitalize="none" placeholder={t('setup_code')} value={code} onChange={(e) => setCode(e.target.value)} aria-label={t('setup_code')} />
       )}
       {error && <div className="bad" role="alert">{error}</div>}
-      <button className="btn" disabled={busy || pin.length < 6 || (setup && needCode && !code.trim())}>{setup ? t('set_pin') : t('unlock')}</button>
-      <button type="button" className="btn secondary small" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}>
+      <Button busy={busy} busyText={t('opening_khaata')} disabled={pin.length < 6 || (setup && needCode && !code.trim())}>{setup ? t('set_pin') : t('unlock')}</Button>
+      <button type="button" className="linkbtn" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}>
         {lang === 'en' ? 'हिन्दी' : 'English'}
       </button>
     </form>

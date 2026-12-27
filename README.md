@@ -25,17 +25,18 @@ The Vercel address is https.
 
 ## Quick entry (write or speak)
 
-**Home -> Write or speak.** Type, or tap the microphone on the phone keyboard and speak, in English,
+**Home -> What happened today?** (or **Add**). Type, or tap the microphone on the phone keyboard and speak, in English,
 Hindi or Hinglish, for example:
 
 > Suresh ne 5000 diye, hotel mein 1800 kharcha, Kishore ko 15000 udhar diye
 
-The app splits this into drafts - payment received, expense, new loan - shows each on a card, asks
+Cards appear under the text while you write or speak - payment received, expense, new loan. Commas are not needed. It asks
 about anything unclear (two people called Ramesh, a person with two loans, an unknown name) and
-saves nothing until you tap **Save all**. It understands amounts like `5k`, `1.5 lakh`, `paanch
+saves nothing until you tap **Save entries**. It understands amounts like `5k`, `1.5 lakh`, `paanch
 hazaar`, `५०००`, dates like *kal* (yesterday), and "ne / ko / se" to tell who gave to whom.
 
-* The text is understood by a rule-based parser on our own server - no AI service sees it.
+* The text is read by fixed rules inside the app itself (`server/src/parse.js`, shared with the server), so it is
+  instant. No AI service is used and none sees it.
 * **Privacy of the spoken words:** keyboard dictation is done by the phone's keyboard, not by this app.
   On Android, install the offline Hindi and English voice typing in Gboard settings
   (*Voice typing -> Offline speech recognition*) so the audio never leaves the phone.
