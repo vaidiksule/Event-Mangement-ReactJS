@@ -10,7 +10,8 @@ export class HttpError extends Error {
 }
 export const bad = (msg) => new HttpError(400, msg);
 
-export const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+export const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s))
+  && new Date(s).toISOString().slice(0, 10) === s; // rejects 31 February
 export const isMonth = (s) => typeof s === 'string' && /^\d{4}-\d{2}$/.test(s);
 export const posInt = (n) => Number.isInteger(n) && n > 0;
 export const str = (v, max = 500) => (v == null ? null : String(v).trim().slice(0, max) || null);
@@ -42,17 +43,15 @@ export function parseTerms(body, existing = {}) {
   return out;
 }
 
-export function createLoan(db, { personId, startDate, amount, terms: t, note, source }) {
-  const loanId = db
-    .prepare(
-      `INSERT INTO loans(person_id, direction, start_date, rate_percent, rate_period, interest_type, interest_basis,
-         expected_monthly, penalty_type, penalty_value, allocation, grace_days, notes)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    )
-    .run(personId, t.direction, startDate, t.rate_percent, t.rate_period, t.interest_type, t.interest_basis,
-      t.expected_monthly, t.penalty_type, t.penalty_value, t.allocation, t.grace_days, t.notes).lastInsertRowid;
-  insertEntry(db, { loan_id: loanId, person_id: personId, date: startDate, kind: 'disbursement', amount, note, source });
-  audit(db, 'create', 'loan', loanId, { ...t, amount, source });
+export async function createLoan(db, { personId, startDate, amount, terms: t, note, source }) {
+  const loanId = await db.insert(
+    `INSERT INTO khaata.loans(person_id, direction, start_date, rate_percent, rate_period, interest_type, interest_basis,
+       expected_monthly, penalty_type, penalty_value, allocation, grace_days, notes)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    personId, t.direction, startDate, t.rate_percent, t.rate_period, t.interest_type, t.interest_basis,
+    t.expected_monthly, t.penalty_type, t.penalty_value, t.allocation, t.grace_days, t.notes);
+  await insertEntry(db, { loan_id: loanId, person_id: personId, date: startDate, kind: 'disbursement', amount, note, source });
+  await audit(db, 'create', 'loan', loanId, { ...t, amount, source });
   return loanId;
 }
 
@@ -61,40 +60,40 @@ export function createLoan(db, { personId, startDate, amount, terms: t, note, so
  * Save one confirmed draft (from quick entry or a statement import).
  * Returns what was created; loan ids touched are added to `touched` so the caller can re-run the monthly close.
  */
-export function commitDraft(db, it, { categories, touched, source }) {
+export async function commitDraft(db, it, { categories, touched, source }) {
   const note = str(it.note);
   if (!isDate(it.date)) throw bad('date must be YYYY-MM-DD');
   if (!posInt(it.amount)) throw bad('amount must be paise > 0');
   if (it.kind === 'expense' || it.kind === 'income') {
     const category = str(it.category, 80) ?? (it.kind === 'expense' ? 'Other' : 'Income');
     if (it.kind === 'expense' && !categories.includes(category)) throw bad('unknown category');
-    return { kind: it.kind, id: insertEntry(db, { date: it.date, kind: it.kind, amount: it.amount, category, note, source }) };
+    return { kind: it.kind, id: await insertEntry(db, { date: it.date, kind: it.kind, amount: it.amount, category, note, source }) };
   }
   if (it.kind === 'receive' || it.kind === 'repay') {
-    const loan = getLoan(db, it.loan_id);
+    const loan = await getLoan(db, it.loan_id);
     if (!loan || loan.status !== 'active') throw bad('loan_id is required for a payment');
     if (loan.direction !== (it.kind === 'receive' ? 'lent' : 'borrowed')) throw bad('that loan is the other way round');
     touched.add(loan.id);
-    return { kind: it.kind, loan_id: loan.id, id: insertEntry(db, { loan_id: loan.id, person_id: loan.person_id, date: it.date, kind: 'payment', amount: it.amount, note, source }) };
+    return { kind: it.kind, loan_id: loan.id, id: await insertEntry(db, { loan_id: loan.id, person_id: loan.person_id, date: it.date, kind: 'payment', amount: it.amount, note, source }) };
   }
   if (it.kind === 'lend' || it.kind === 'borrow') {
     const direction = it.kind === 'lend' ? 'lent' : 'borrowed';
     if (it.topup_loan_id) {
-      const loan = getLoan(db, it.topup_loan_id);
+      const loan = await getLoan(db, it.topup_loan_id);
       if (!loan || loan.status !== 'active' || loan.direction !== direction) throw bad('cannot add to that loan');
       if (it.date < loan.start_date) throw bad('A top-up cannot be before the loan start date');
       touched.add(loan.id);
-      return { kind: it.kind, loan_id: loan.id, id: insertEntry(db, { loan_id: loan.id, person_id: loan.person_id, date: it.date, kind: 'disbursement', amount: it.amount, note, source }) };
+      return { kind: it.kind, loan_id: loan.id, id: await insertEntry(db, { loan_id: loan.id, person_id: loan.person_id, date: it.date, kind: 'disbursement', amount: it.amount, note, source }) };
     }
     let personId = it.person_id;
     if (!personId && str(it.new_person_name, 120)) {
       const name = str(it.new_person_name, 120);
-      personId = db.prepare('SELECT id FROM people WHERE lower(name) = lower(?) AND archived = 0').get(name)?.id
-        ?? db.prepare('INSERT INTO people(name) VALUES(?)').run(name).lastInsertRowid;
+      personId = (await db.get('SELECT id FROM khaata.people WHERE lower(name) = lower(?) AND NOT archived', name))?.id
+        ?? await db.insert('INSERT INTO khaata.people(name) VALUES(?)', name);
     }
-    if (!db.prepare('SELECT 1 FROM people WHERE id = ?').get(personId ?? null)) throw bad('person is required');
+    if (!(await db.get('SELECT 1 FROM khaata.people WHERE id = ?', personId ?? null))) throw bad('person is required');
     const terms = parseTerms({ rate_percent: 3, ...(it.terms || {}), direction });
-    const loanId = createLoan(db, { personId, startDate: it.date, amount: it.amount, terms, note, source });
+    const loanId = await createLoan(db, { personId, startDate: it.date, amount: it.amount, terms, note, source });
     touched.add(loanId);
     return { kind: it.kind, loan_id: loanId };
   }

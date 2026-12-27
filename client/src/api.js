@@ -32,7 +32,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     setToken(null);
     window.dispatchEvent(new Event('sk-unauth'));
   }
-  if (!res.ok) throw new ApiError(res.status, data?.error || 'error', data);
+  if (!res.ok) throw new ApiError(res.status, data?.error || (res.status === 413 ? 'too_big' : 'error'), data);
   return data;
 }
 
@@ -52,17 +52,6 @@ export async function uploadStatement(file, { password, mapping } = {}) {
   }
   const data = await res.json().catch(() => null);
   if (res.status === 401) { setToken(null); window.dispatchEvent(new Event('sk-unauth')); }
-  if (!res.ok) throw new ApiError(res.status, data?.error || 'error', data);
+  if (!res.ok) throw new ApiError(res.status, data?.error || (res.status === 413 ? 'too_big' : 'error'), data);
   return data;
-}
-
-export async function downloadBackup() {
-  const res = await fetch('/api/backup', { headers: { authorization: `Bearer ${getToken()}` } });
-  if (!res.ok) throw new ApiError(res.status, 'backup failed');
-  const blob = await res.blob();
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `sule-khaata-${new Date().toISOString().slice(0, 10)}.db`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }

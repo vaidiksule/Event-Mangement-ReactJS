@@ -2,7 +2,7 @@
 export const STRINGS = {
   en: {
     loading: 'Loading…', retry: 'Try again', err_generic: 'Something went wrong. Please try again.',
-    err_offline: 'Cannot reach the Sule Khaata server. Is the laptop on and on the same Wi-Fi?',
+    err_offline: 'Cannot reach Sule Khaata. Check the internet and try again.',
     save: 'Save', saved: 'Saved', edit: 'Edit', delete: 'Delete', search: 'Search', choose: 'Choose…', optional: 'Optional',
     name: 'Name', phone: 'Phone', notes: 'Notes', note: 'Note', date: 'Date', amount: 'Amount', category: 'Category',
     total: 'Total', today: 'today', in_days: 'in {n} days', enter_amount: 'Please enter an amount.',
@@ -36,9 +36,9 @@ export const STRINGS = {
 
     nav_home: 'Home', nav_people: 'People', nav_add: 'Add', nav_expenses: 'Expenses', nav_reports: 'Reports', nav_settings: 'Settings',
 
-    login_intro: 'Enter your PIN to open the khaata.', setup_intro: 'Choose a 4 to 8 digit PIN. Only people who know it can open the khaata.',
+    login_intro: 'Enter your PIN to open the khaata.', setup_intro: 'Choose a 6 to 12 digit PIN. Only people who know it can open the khaata.',
     set_pin: 'Set PIN and start', unlock: 'Open', pin_repeat: 'Repeat PIN', pin_mismatch: 'The two PINs do not match.',
-    pin_wrong: 'Wrong PIN.', pin_locked: 'Too many wrong tries. Wait {s} seconds.', pin_format: 'PIN must be 4 to 8 digits.', pin_changed: 'PIN changed.',
+    pin_wrong: 'Wrong PIN.', pin_locked: 'Too many wrong tries. Wait {s} seconds.', pin_format: 'PIN must be 6 to 12 digits.', pin_changed: 'PIN changed.',
 
     to_collect: 'To collect', we_owe: 'We owe', interest_due: 'Interest & penalty due', spent_this_month: 'Spent this month',
     people_count: 'Loans running: {n}', overdue_count: '{n} overdue', overdue_title: 'Overdue', upcoming_title: 'Coming up',
@@ -89,13 +89,16 @@ export const STRINGS = {
 
     language: 'Language', default_terms: 'Usual loan terms', default_terms_hint: 'Used to fill in a new loan. You can change them for each person.',
     categories: 'Expense categories', categories_hint: 'One category per line', backup: 'Backup',
-    backup_hint: 'A backup is saved automatically every day on this laptop. Download a copy and keep it somewhere safe too.',
+    backup_hint: 'A copy is kept on this phone automatically every day. Once a month, also download one and keep it on a computer or in Drive.',
+    phone_copy: 'Last copy on this phone: {d}', phone_copy_none: 'No copy on this phone yet.', save_phone_copy: 'Save the copy from this phone ({d})',
+    restore: 'Restore from a backup file', restore_confirm: 'This replaces everything in the khaata with the backup file. Continue?', restore_done: 'Backup restored.', restore_bad: 'This is not a good Sule Khaata backup. Nothing was changed.',
+    setup_code: 'Setup code', code_wrong: 'The setup code is wrong.', pin_already_set: 'A PIN is already set. Close and open the app again.',
     download_backup: 'Download a backup', run_close: 'Add this month’s interest now', change_pin: 'Change PIN', old_pin: 'Current PIN', new_pin: 'New PIN', lock: 'Lock the khaata',
   },
 
   hi: {
     loading: 'लोड हो रहा है…', retry: 'फिर कोशिश करें', err_generic: 'कुछ गड़बड़ हो गई। कृपया फिर कोशिश करें।',
-    err_offline: 'Sule Khaata सर्वर नहीं मिल रहा। क्या लैपटॉप चालू है और उसी Wi-Fi पर है?',
+    err_offline: 'Sule Khaata से जुड़ नहीं पा रहे। इंटरनेट देखें और फिर कोशिश करें।',
     save: 'सेव करें', saved: 'सेव हो गया', edit: 'बदलें', delete: 'हटाएँ', search: 'खोजें', choose: 'चुनें…', optional: 'वैकल्पिक',
     name: 'नाम', phone: 'फ़ोन', notes: 'टिप्पणी', note: 'नोट', date: 'तारीख़', amount: 'रकम', category: 'श्रेणी',
     total: 'कुल', today: 'आज', in_days: '{n} दिन में', enter_amount: 'कृपया रकम लिखें।',
@@ -129,9 +132,9 @@ export const STRINGS = {
 
     nav_home: 'होम', nav_people: 'लोग', nav_add: 'जोड़ें', nav_expenses: 'खर्च', nav_reports: 'हिसाब', nav_settings: 'सेटिंग',
 
-    login_intro: 'खाता खोलने के लिए अपना PIN डालें।', setup_intro: '4 से 8 अंकों का PIN चुनें। जिसे PIN पता होगा वही खाता खोल पाएगा।',
+    login_intro: 'खाता खोलने के लिए अपना PIN डालें।', setup_intro: '6 से 12 अंकों का PIN चुनें। जिसे PIN पता होगा वही खाता खोल पाएगा।',
     set_pin: 'PIN सेट करें और शुरू करें', unlock: 'खोलें', pin_repeat: 'PIN दोबारा डालें', pin_mismatch: 'दोनों PIN एक जैसे नहीं हैं।',
-    pin_wrong: 'PIN गलत है।', pin_locked: 'बहुत बार गलत PIN डाला। {s} सेकंड रुकें।', pin_format: 'PIN 4 से 8 अंकों का होना चाहिए।', pin_changed: 'PIN बदल गया।',
+    pin_wrong: 'PIN गलत है।', pin_locked: 'बहुत बार गलत PIN डाला। {s} सेकंड रुकें।', pin_format: 'PIN 6 से 12 अंकों का होना चाहिए।', pin_changed: 'PIN बदल गया।',
 
     to_collect: 'वसूलना है', we_owe: 'हमें देना है', interest_due: 'बाकी ब्याज व जुर्माना', spent_this_month: 'इस महीने का खर्च',
     people_count: 'चालू कर्ज़: {n}', overdue_count: '{n} की किस्त बाकी', overdue_title: 'बकाया', upcoming_title: 'आने वाली तारीख़ें',
@@ -182,7 +185,10 @@ export const STRINGS = {
 
     language: 'भाषा', default_terms: 'आम कर्ज़ शर्तें', default_terms_hint: 'नया कर्ज़ भरते समय यही दिखेंगी। हर व्यक्ति के लिए बदल सकते हैं।',
     categories: 'खर्च की श्रेणियाँ', categories_hint: 'हर लाइन में एक श्रेणी', backup: 'बैकअप',
-    backup_hint: 'इस लैपटॉप पर हर दिन अपने आप बैकअप बनता है। एक कॉपी डाउनलोड करके कहीं सुरक्षित भी रखें।',
+    backup_hint: 'हर दिन एक कॉपी अपने आप इस फ़ोन में रखी जाती है। महीने में एक बार डाउनलोड करके कंप्यूटर या Drive में भी रखें।',
+    phone_copy: 'इस फ़ोन में आख़िरी कॉपी: {d}', phone_copy_none: 'इस फ़ोन में अभी कोई कॉपी नहीं है।', save_phone_copy: 'इस फ़ोन की कॉपी सेव करें ({d})',
+    restore: 'बैकअप फ़ाइल से वापस लाएँ', restore_confirm: 'खाते का सब कुछ इस बैकअप फ़ाइल से बदल जाएगा। आगे बढ़ें?', restore_done: 'बैकअप वापस आ गया।', restore_bad: 'यह सही Sule Khaata बैकअप नहीं है। कुछ नहीं बदला।',
+    setup_code: 'सेटअप कोड', code_wrong: 'सेटअप कोड गलत है।', pin_already_set: 'PIN पहले से सेट है। ऐप बंद करके फिर खोलें।',
     download_backup: 'बैकअप डाउनलोड करें', run_close: 'इस महीने का ब्याज अभी जोड़ें', change_pin: 'PIN बदलें', old_pin: 'मौजूदा PIN', new_pin: 'नया PIN', lock: 'खाता बंद करें',
   },
 };

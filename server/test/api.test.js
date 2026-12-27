@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openDb } from '../src/db.js';
+import { testDb } from './helpers.js';
 import { createApp } from '../src/app.js';
 
 const R = (n) => n * 100;
 
 async function boot(todayValue = '2025-03-10') {
-  const db = openDb(':memory:');
+  const db = await testDb();
   const clock = { today: todayValue };
   const app = createApp(db, { today: () => clock.today, serveClient: false });
   const server = await new Promise((resolve) => {
@@ -25,7 +25,7 @@ async function boot(todayValue = '2025-03-10') {
     try { json = JSON.parse(text); } catch { /* not json */ }
     return { status: res.status, body: json };
   };
-  return { db, clock, call, setToken: (t) => (token = t), close: () => server.close() };
+  return { db, clock, call, setToken: (t) => (token = t), close: async () => { server.close(); await db.close(); } };
 }
 
 test('API requires a PIN and a session', async () => {
@@ -34,19 +34,19 @@ test('API requires a PIN and a session', async () => {
     assert.equal((await t.call('GET', '/people')).status, 401);
     assert.equal((await t.call('GET', '/auth/status')).body.pinSet, false);
     assert.equal((await t.call('POST', '/auth/setup', { pin: 'abc' })).status, 400);
-    const setup = await t.call('POST', '/auth/setup', { pin: '4321' });
+    const setup = await t.call('POST', '/auth/setup', { pin: '654321' });
     assert.equal(setup.status, 200);
-    assert.equal((await t.call('POST', '/auth/setup', { pin: '1111' })).status, 403);
-    assert.equal((await t.call('POST', '/auth/login', { pin: '0000' })).status, 401);
+    assert.equal((await t.call('POST', '/auth/setup', { pin: '111111' })).status, 403);
+    assert.equal((await t.call('POST', '/auth/login', { pin: '000000' })).status, 401);
     t.setToken(setup.body.token);
     assert.equal((await t.call('GET', '/people')).status, 200);
-  } finally { t.close(); }
+  } finally { await t.close(); }
 });
 
 test('lending flow: loan, automatic interest, part payment, penalty, edit, void', async () => {
   const t = await boot('2025-03-10');
   try {
-    t.setToken((await t.call('POST', '/auth/setup', { pin: '4321' })).body.token);
+    t.setToken((await t.call('POST', '/auth/setup', { pin: '654321' })).body.token);
     const person = (await t.call('POST', '/people', { name: 'Ramesh' })).body;
     assert.equal((await t.call('POST', '/people', { name: 'ramesh' })).status, 409);
 
@@ -87,13 +87,13 @@ test('lending flow: loan, automatic interest, part payment, penalty, edit, void'
     assert.equal((await t.call('POST', '/close')).status, 200);
     loan = (await t.call('GET', `/loans/${loanId}`)).body;
     assert.equal(loan.summary.penaltyDue, 0);
-  } finally { t.close(); }
+  } finally { await t.close(); }
 });
 
 test('changing loan terms does not rewrite earlier months', async () => {
   const t = await boot('2025-03-10');
   try {
-    t.setToken((await t.call('POST', '/auth/setup', { pin: '4321' })).body.token);
+    t.setToken((await t.call('POST', '/auth/setup', { pin: '654321' })).body.token);
     const person = (await t.call('POST', '/people', { name: 'Sita' })).body;
     const loan = (await t.call('POST', '/loans', { person_id: person.id, direction: 'lent', start_date: '2025-01-05', amount: R(100000), rate_percent: 3 })).body;
     assert.equal(loan.summary.interestDue, R(6000));
@@ -102,13 +102,13 @@ test('changing loan terms does not rewrite earlier months', async () => {
     t.clock.today = '2025-04-10';
     const later = (await t.call('GET', `/loans/${loan.id}`)).body;
     assert.equal(later.summary.interestDue, R(6000) + R(2000)); // April cycle at 2%
-  } finally { t.close(); }
+  } finally { await t.close(); }
 });
 
 test('expenses, borrowed money, dashboard and register', async () => {
   const t = await boot('2025-03-10');
   try {
-    t.setToken((await t.call('POST', '/auth/setup', { pin: '4321' })).body.token);
+    t.setToken((await t.call('POST', '/auth/setup', { pin: '654321' })).body.token);
     await t.call('POST', '/entries', { kind: 'expense', date: '2025-03-02', amount: R(1800), category: 'Hotel & Eating out', note: 'Dinner' });
     await t.call('POST', '/entries', { kind: 'expense', date: '2025-03-04', amount: R(500), category: 'Food & Groceries' });
     const lender = (await t.call('POST', '/people', { name: 'Uncle' })).body;
@@ -131,24 +131,24 @@ test('expenses, borrowed money, dashboard and register', async () => {
     const mohan = reg.rows.find((r) => r.person === 'Mohan');
     assert.equal(mohan.paid, R(1000));
     assert.equal(mohan.closing, mohan.opening + mohan.interest + mohan.penalty + mohan.disbursed - mohan.paid - mohan.waived);
-  } finally { t.close(); }
+  } finally { await t.close(); }
 });
 
 test('validation rejects bad input', async () => {
   const t = await boot();
   try {
-    t.setToken((await t.call('POST', '/auth/setup', { pin: '4321' })).body.token);
+    t.setToken((await t.call('POST', '/auth/setup', { pin: '654321' })).body.token);
     assert.equal((await t.call('POST', '/entries', { kind: 'expense', date: '2025-13-40', amount: 100 })).status, 400);
     assert.equal((await t.call('POST', '/entries', { kind: 'expense', date: '2025-03-01', amount: -5 })).status, 400);
     assert.equal((await t.call('POST', '/entries', { kind: 'payment', date: '2025-03-01', amount: 100 })).status, 400);
     assert.equal((await t.call('POST', '/loans', { person_id: 999, direction: 'lent', start_date: '2025-03-01', amount: 100 })).status, 400);
-  } finally { t.close(); }
+  } finally { await t.close(); }
 });
 
 test('quick entry: parse free text, then commit the confirmed drafts in one go', async () => {
   const t = await boot('2025-03-10');
   try {
-    t.setToken((await t.call('POST', '/auth/setup', { pin: '4321' })).body.token);
+    t.setToken((await t.call('POST', '/auth/setup', { pin: '654321' })).body.token);
     const suresh = (await t.call('POST', '/people', { name: 'Suresh Jadhav' })).body;
     const loan = (await t.call('POST', '/loans', { person_id: suresh.id, direction: 'lent', start_date: '2025-03-01', amount: R(50000), rate_percent: 3 })).body;
 
@@ -181,5 +181,5 @@ test('quick entry: parse free text, then commit the confirmed drafts in one go',
     assert.equal(bad.status, 400);
     assert.equal((await t.call('GET', '/entries?kind=expense')).body.length, before);
     assert.equal((await t.call('POST', '/parse', { text: '   ' })).status, 400);
-  } finally { t.close(); }
+  } finally { await t.close(); }
 });
