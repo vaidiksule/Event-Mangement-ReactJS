@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openDb } from '../src/db.js';
+import { testDb } from './helpers.js';
 import { createApp } from '../src/app.js';
 import { parseStatement } from '../src/statements/index.js';
 import { parseAmount, parseDateText, counterparty, counterpartyKey } from '../src/statements/util.js';
@@ -171,7 +171,7 @@ test('identical lines on one day get different fingerprints, and the same file g
 // ---------- API ----------
 
 async function boot() {
-  const db = openDb(':memory:');
+  const db = await testDb();
   const app = createApp(db, { today: () => '2024-12-20', serveClient: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}/api`;
@@ -184,8 +184,8 @@ async function boot() {
     });
     return { status: res.status, body: await res.json().catch(() => null) };
   };
-  token = (await call('POST', '/auth/setup', { pin: '4321' })).body.token;
-  return { db, call, close: () => server.close() };
+  token = (await call('POST', '/auth/setup', { pin: '654321' })).body.token;
+  return { db, call, close: async () => { server.close(); await db.close(); } };
 }
 
 test('import flow: review, save with remembering, re-upload is a no-op, rules apply next time', async () => {
@@ -232,10 +232,10 @@ test('import flow: review, save with remembering, re-upload is a no-op, rules ap
     assert.deepEqual(re.body, { saved: 0, ignored: 0, skipped: 4 });
 
     // rules were remembered: a second statement from the same payees needs no corrections
-    const rules = t.db.prepare('SELECT key, action FROM import_rules ORDER BY key').all();
+    const rules = await t.db.all('SELECT key, action FROM khaata.import_rules ORDER BY key');
     assert.ok(rules.find((r) => r.key === 'SURESH JADHAV' && r.action === 'person'));
     assert.ok(rules.find((r) => r.action === 'ignore'));
-  } finally { t.close(); }
+  } finally { await t.close(); }
 });
 
 test('import API: errors are reported with codes, and nonsense is rejected', async () => {
@@ -253,5 +253,5 @@ test('import API: errors are reported with codes, and nonsense is rejected', asy
     assert.equal(wrongWay.status, 400);
     assert.equal((await t.call('POST', '/import/commit', { items: [] })).status, 400);
     assert.equal((await t.call('POST', '/import/commit', { items: [{ fingerprint: 'zz', date: '2024-12-01', amount: 100, direction: 'out', kind: 'expense' }] })).status, 400);
-  } finally { t.close(); }
+  } finally { await t.close(); }
 });

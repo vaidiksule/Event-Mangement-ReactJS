@@ -16,6 +16,7 @@ import Register from './pages/Register.jsx';
 import Settings from './pages/Settings.jsx';
 import QuickEntry from './pages/QuickEntry.jsx';
 import { MetaContext } from './meta.js';
+import { dailyCopy, latestCopy, downloadCopy } from './phoneBackup.js';
 
 function Tabs() {
   const { t } = useI18n();
@@ -42,6 +43,7 @@ function Tabs() {
 
 function Shell() {
   const [phase, setPhase] = useState('loading'); // loading | setup | login | ready
+  const [needCode, setNeedCode] = useState(false);
   const [meta, setMeta] = useState(null);
   const { setLang } = useI18n();
   const location = useLocation();
@@ -53,11 +55,13 @@ function Shell() {
       if (!localStorage.getItem('sk_lang')) setLang(m.settings.language);
     } catch { /* storage blocked */ }
     setPhase('ready');
+    dailyCopy();
   }, [setLang]);
 
   const boot = useCallback(async () => {
     try {
       const status = await api('/auth/status');
+      setNeedCode(!!status.setupCode);
       if (!status.pinSet) return setPhase('setup');
       if (!getToken()) return setPhase('login');
       await loadMeta();
@@ -76,7 +80,7 @@ function Shell() {
   if (phase === 'loading') return <Loading />;
   if (phase === 'offline') return <OfflineScreen retry={boot} />;
   if (phase === 'setup' || phase === 'login') {
-    return <Login mode={phase} onDone={async (token) => { setToken(token); await loadMeta(); }} />;
+    return <Login mode={phase} needCode={needCode} onDone={async (token) => { setToken(token); await loadMeta(); }} />;
   }
 
   const logout = async () => {
@@ -110,11 +114,14 @@ function Shell() {
 
 function OfflineScreen({ retry }) {
   const { t } = useI18n();
+  const [copy, setCopy] = useState(null);
+  useEffect(() => { latestCopy().then(setCopy); }, []);
   return (
-    <div className="login">
+    <div className="login stack">
       <h1>Sule Khaata</h1>
       <p className="muted">{t('err_offline')}</p>
       <button className="btn" onClick={retry}>{t('retry')}</button>
+      {copy && <button className="btn secondary" onClick={() => downloadCopy(copy)}>⬇️ {t('save_phone_copy', { d: copy.day })}</button>}
     </div>
   );
 }

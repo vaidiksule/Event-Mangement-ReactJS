@@ -121,20 +121,20 @@ export function findDuplicate(txn, existing) {
 }
 
 /** Everything the review screen needs. */
-export function review(db, txns, { people, loans, categories }) {
+export async function review(db, txns, { people, loans, categories }) {
   const fps = fingerprints(txns);
   const done = new Set(
-    db.prepare(`SELECT fingerprint FROM imported_txns WHERE fingerprint IN (${fps.map(() => '?').join(',') || "''"})`).all(...fps).map((r) => r.fingerprint),
+    (await db.all('SELECT fingerprint FROM khaata.imported_txns WHERE fingerprint = ANY(?::text[])', fps)).map((r) => r.fingerprint),
   );
-  const rules = new Map(db.prepare('SELECT * FROM import_rules').all().map((r) => [r.key, r]));
+  const rules = new Map((await db.all('SELECT * FROM khaata.import_rules')).map((r) => [r.key, r]));
   const dates = txns.map((t) => t.date).sort();
   const existing = dates.length
-    ? db.prepare(
+    ? await db.all(
         `SELECT e.id, e.date, e.kind, e.amount, e.category, p.name AS person_name, l.direction AS direction
-         FROM entries e LEFT JOIN people p ON p.id = e.person_id LEFT JOIN loans l ON l.id = e.loan_id
-         WHERE e.voided = 0 AND e.system = 0 AND e.source != 'import' AND e.date >= date(?, '-3 days') AND e.date <= date(?, '+3 days')
+         FROM khaata.entries e LEFT JOIN khaata.people p ON p.id = e.person_id LEFT JOIN khaata.loans l ON l.id = e.loan_id
+         WHERE NOT e.voided AND NOT e.system AND e.source != 'import' AND e.date >= ?::date - 3 AND e.date <= ?::date + 3
            AND e.kind IN ('payment','disbursement','expense','income')`,
-      ).all(dates[0], dates[dates.length - 1])
+        dates[0], dates[dates.length - 1])
     : [];
 
   let alreadyImported = 0;
@@ -152,7 +152,7 @@ export function review(db, txns, { people, loans, categories }) {
 }
 
 /** Remember how a payee was handled so the next statement needs fewer taps. */
-export function remember(db, key, kind, { person_id, category }) {
+export async function remember(db, key, kind, { person_id, category }) {
   if (!key) return;
   let action;
   if (kind === 'ignore') action = 'ignore';
@@ -160,9 +160,9 @@ export function remember(db, key, kind, { person_id, category }) {
   else if (kind === 'income') action = 'income';
   else if (person_id) action = 'person';
   else return;
-  db.prepare(
-    `INSERT INTO import_rules(key, action, category, person_id) VALUES(?,?,?,?)
+  await db.run(
+    `INSERT INTO khaata.import_rules(key, action, category, person_id) VALUES(?,?,?,?)
      ON CONFLICT(key) DO UPDATE SET action = excluded.action, category = excluded.category, person_id = excluded.person_id`,
-  ).run(key, action, kind === 'expense' || kind === 'income' ? category ?? null : null, action === 'person' ? person_id : null);
+    key, action, kind === 'expense' || kind === 'income' ? category ?? null : null, action === 'person' ? person_id : null);
 }
 

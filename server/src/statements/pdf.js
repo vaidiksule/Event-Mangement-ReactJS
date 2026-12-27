@@ -3,6 +3,8 @@ import { ImportError } from './util.js';
 /** Read a PDF into text lines (rows of the page, left to right). Handles password-protected PDFs. */
 export async function pdfLines(buffer, password) {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  // Load the parser ourselves: pdf.js looks for it by a computed path, which hosting bundlers cannot see.
+  globalThis.pdfjsWorker ??= await import('pdfjs-dist/legacy/build/pdf.worker.mjs');
   let doc;
   try {
     doc = await pdfjs.getDocument({

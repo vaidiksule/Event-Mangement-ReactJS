@@ -14,99 +14,104 @@ export const DEFAULT_CATEGORIES = [
   'Other',
 ];
 
+/** Today's date in India, wherever the server happens to be (Vercel runs on UTC). */
 export function todayStr(now = new Date()) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: process.env.APP_TZ || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
-export const getLoan = (db, id) => db.prepare('SELECT * FROM loans WHERE id = ?').get(id ?? null);
-export const loanEntries = (db, loanId) => db.prepare('SELECT * FROM entries WHERE loan_id = ? ORDER BY date, id').all(loanId);
+export const getLoan = (db, id) => db.get('SELECT * FROM khaata.loans WHERE id = ?', id ?? null);
+export const loanEntries = (db, loanId) => db.all('SELECT * FROM khaata.entries WHERE loan_id = ? ORDER BY date, id', loanId);
 
-const insertEntry = (db, e) =>
-  db
-    .prepare(
-      `INSERT INTO entries(loan_id, person_id, date, kind, amount, category, note, source, period_key, system, locked)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-    )
-    .run(
-      e.loan_id ?? null,
-      e.person_id ?? null,
-      e.date,
-      e.kind,
-      e.amount,
-      e.category ?? null,
-      e.note ?? null,
-      e.source ?? 'manual',
-      e.period_key ?? null,
-      e.system ? 1 : 0,
-      e.locked ? 1 : 0,
-    ).lastInsertRowid;
+/** Entries of every loan in one query: Map(loan id -> entries). */
+export async function entriesByLoan(db) {
+  const map = new Map();
+  for (const e of await db.all('SELECT * FROM khaata.entries WHERE loan_id IS NOT NULL ORDER BY date, id')) {
+    if (!map.has(e.loan_id)) map.set(e.loan_id, []);
+    map.get(e.loan_id).push(e);
+  }
+  return map;
+}
 
-export { insertEntry };
+export const insertEntry = (db, e) =>
+  db.insert(
+    `INSERT INTO khaata.entries(loan_id, person_id, date, kind, amount, category, note, source, period_key, system, locked)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+    e.loan_id ?? null, e.person_id ?? null, e.date, e.kind, e.amount, e.category ?? null, e.note ?? null,
+    e.source ?? 'manual', e.period_key ?? null, !!e.system, !!e.locked,
+  );
+
+/** What has to change so a loan's automatic charges match its terms and entries. */
+function planSync(loan, all, asOf) {
+  const base = all.filter((e) => !(e.system && !e.locked));
+  const wanted = loan.status === 'closed' ? [] : computeClose(loan, base, asOf);
+  const current = all.filter((e) => e.system && !e.locked && !e.voided);
+  const keyOf = (e) => `${e.kind}:${e.period_key}`;
+  const currentByKey = new Map(current.map((e) => [keyOf(e), e]));
+  const wantedKeys = new Set(wanted.map(keyOf));
+  const plan = { insert: [], update: [], remove: current.filter((e) => !wantedKeys.has(keyOf(e))) };
+  for (const w of wanted) {
+    const have = currentByKey.get(keyOf(w));
+    if (!have) plan.insert.push(w);
+    else if (have.amount !== w.amount || have.date !== w.date) plan.update.push({ id: have.id, amount: w.amount, date: w.date });
+  }
+  return plan;
+}
+const nothingToDo = (p) => !p.insert.length && !p.update.length && !p.remove.length;
 
 /**
  * Bring a loan's automatic interest / penalty entries in line with its terms and entries.
  * Charges the user edited or removed (locked) are left alone; the rest are recomputed, so a
  * back-dated payment correctly changes later charges. Safe to call as often as you like.
  */
-export function syncLoan(db, loanId, asOf = todayStr()) {
-  const loan = getLoan(db, loanId);
-  if (!loan) return;
-  tx(db, () => {
-    const all = loanEntries(db, loanId);
-    const base = all.filter((e) => !(e.system && !e.locked));
-    const wanted = loan.status === 'closed' ? [] : computeClose(loan, base, asOf);
-    const current = all.filter((e) => e.system && !e.locked && !e.voided);
-    const keyOf = (e) => `${e.kind}:${e.period_key}`;
-    const currentByKey = new Map(current.map((e) => [keyOf(e), e]));
-    const wantedKeys = new Set(wanted.map(keyOf));
-
-    for (const w of wanted) {
-      const have = currentByKey.get(keyOf(w));
-      if (!have) {
-        insertEntry(db, w);
-      } else if (have.amount !== w.amount || have.date !== w.date) {
-        db.prepare("UPDATE entries SET amount = ?, date = ?, updated_at = datetime('now') WHERE id = ?").run(w.amount, w.date, have.id);
-      }
-    }
-    for (const e of current) {
-      if (!wantedKeys.has(keyOf(e))) db.prepare("UPDATE entries SET voided = 1, updated_at = datetime('now') WHERE id = ?").run(e.id);
-    }
+export async function syncLoan(db, loanId, asOf = todayStr()) {
+  await tx(db, async (t) => {
+    // The row lock makes two devices opening the same loan take turns, so nothing is charged twice.
+    const loan = await t.get('SELECT * FROM khaata.loans WHERE id = ? FOR UPDATE', loanId);
+    if (!loan) return;
+    const plan = planSync(loan, await loanEntries(t, loanId), asOf);
+    for (const e of plan.remove) await t.run('UPDATE khaata.entries SET voided = true, updated_at = now() WHERE id = ?', e.id);
+    for (const e of plan.update) await t.run('UPDATE khaata.entries SET amount = ?, date = ?, updated_at = now() WHERE id = ?', e.amount, e.date, e.id);
+    for (const e of plan.insert) await insertEntry(t, e);
   });
 }
 
-export function syncAll(db, asOf = todayStr()) {
-  const loans = db.prepare("SELECT id FROM loans WHERE status = 'active'").all();
-  for (const { id } of loans) syncLoan(db, id, asOf);
+/** Checks every active loan with two queries, and only opens a transaction for the ones that need a change. */
+export async function syncAll(db, asOf = todayStr()) {
+  const loans = await db.all("SELECT * FROM khaata.loans WHERE status = 'active'");
+  const entries = await entriesByLoan(db);
+  for (const loan of loans) {
+    if (!nothingToDo(planSync(loan, entries.get(loan.id) ?? [], asOf))) await syncLoan(db, loan.id, asOf);
+  }
   return loans.length;
 }
 
 /** Freeze existing automatic charges so that changing a loan's terms only affects future cycles. */
-export function freezeHistory(db, loanId) {
-  db.prepare("UPDATE entries SET locked = 1 WHERE loan_id = ? AND system = 1 AND voided = 0").run(loanId);
+export const freezeHistory = (db, loanId) =>
+  db.run('UPDATE khaata.entries SET locked = true WHERE loan_id = ? AND system AND NOT voided', loanId);
+
+/** Loans with their person and current totals. `where` filters the loans, e.g. 'person_id = ?'. */
+export async function loansWithSummary(db, today = todayStr(), where = 'true', ...args) {
+  const loans = await db.all(`SELECT * FROM khaata.loans WHERE ${where} ORDER BY status, start_date DESC, id`, ...args);
+  const people = new Map((await db.all('SELECT id, name, phone FROM khaata.people')).map((p) => [p.id, p]));
+  const entries = await entriesByLoan(db);
+  return loans.map((loan) => {
+    const { rows, ...summary } = summarize(loan, entries.get(loan.id) ?? [], today);
+    return { ...loan, person: people.get(loan.person_id), summary };
+  });
 }
 
-export function loanWithSummary(db, loan, today = todayStr()) {
-  const person = db.prepare('SELECT id, name, phone FROM people WHERE id = ?').get(loan.person_id);
-  const summary = summarize(loan, loanEntries(db, loan.id), today);
-  const { rows, ...rest } = summary;
-  return { ...loan, person, summary: rest };
+export async function loanDetail(db, loan, today = todayStr()) {
+  const person = await db.get('SELECT id, name, phone, notes FROM khaata.people WHERE id = ?', loan.person_id);
+  const { rows, ...summary } = summarize(loan, await loanEntries(db, loan.id), today);
+  return { ...loan, person, summary, rows };
 }
 
-export function loanDetail(db, loan, today = todayStr()) {
-  const person = db.prepare('SELECT id, name, phone, notes FROM people WHERE id = ?').get(loan.person_id);
-  const summary = summarize(loan, loanEntries(db, loan.id), today);
-  const { rows, ...rest } = summary;
-  return { ...loan, person, summary: rest, rows };
-}
-
-export function getCategories(db) {
-  return getSetting(db, 'categories', DEFAULT_CATEGORIES);
-}
+export const getCategories = (db) => getSetting(db, 'categories', DEFAULT_CATEGORIES);
 
 /** Everything the dashboard needs, computed from the ledger. */
-export function dashboard(db, month, today = todayStr()) {
-  const loans = db.prepare("SELECT * FROM loans").all();
+export async function dashboard(db, month, today = todayStr()) {
+  const loans = await db.all('SELECT * FROM khaata.loans ORDER BY id');
+  const entries = await entriesByLoan(db);
   const byMonth = new Map(); // 'YYYY-MM' -> bucket
   const bucket = (m) => {
     if (!byMonth.has(m)) {
@@ -126,11 +131,11 @@ export function dashboard(db, month, today = todayStr()) {
   };
   const overdue = [];
   const upcoming = [];
-  const people = new Map(db.prepare('SELECT id, name FROM people').all().map((p) => [p.id, p.name]));
+  const people = new Map((await db.all('SELECT id, name FROM khaata.people')).map((p) => [p.id, p.name]));
 
   for (const loan of loans) {
-    const { state, rows } = replay(loan, loanEntries(db, loan.id));
-    const s = summarize(loan, loanEntries(db, loan.id), today);
+    const { state, rows } = replay(loan, entries.get(loan.id) ?? []);
+    const s = summarize(loan, entries.get(loan.id) ?? [], today);
     const lent = loan.direction === 'lent';
     if (loan.status === 'active' && !s.settled) {
       if (lent) {
@@ -170,7 +175,7 @@ export function dashboard(db, month, today = todayStr()) {
   }
 
   const cats = new Map();
-  for (const e of db.prepare("SELECT * FROM entries WHERE voided = 0 AND kind IN ('expense','income')").all()) {
+  for (const e of await db.all("SELECT * FROM khaata.entries WHERE NOT voided AND kind IN ('expense','income')")) {
     const b = bucket(e.date.slice(0, 7));
     if (e.kind === 'expense') {
       b.out += e.amount;

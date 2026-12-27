@@ -1,33 +1,27 @@
 # Sule Khaata
 
-A private lending and household ledger for home use. It tracks money lent and borrowed (with
-interest, part payments, penalties and carry-forward) and daily expenses, replacing the paper
-register. Everything runs on one computer - no cloud, no subscription. Hindi and English.
+A private lending and household ledger for home use. It tracks money lent and borrowed (with interest, part
+payments, penalties and carry-forward) and daily expenses, replacing the paper register. Hindi and English.
 
-* Phone app: an installable web app (PWA) opened from the phone's browser on the home Wi-Fi.
-* Data: one SQLite file at `data/sule-khaata.db`, backed up daily to `data/backups/`.
+* **Online:** the app and its API run on Vercel, the data is in a Supabase Postgres database (both free plans).
+* **On the phone:** an installable web app, which also keeps daily copies of all the data on the phone.
+* **On a PC, for testing:** the same app with a small Postgres built in. Nothing extra to install.
 * Design and the rules for interest/penalty: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Run it (Windows laptop)
+## Try it on a PC (test data, separate from the real khaata)
 
 1. Install **Node.js 22 LTS or newer** from <https://nodejs.org>.
-2. Double-click **`start.bat`**. The first run installs and builds (needs internet once).
-3. The window prints two addresses. Open the first on the laptop. On the phone (same Wi-Fi) open
-   the second, then use the browser menu -> *Add to Home screen*.
-4. First visit: choose a 4-8 digit PIN.
+2. Double-click **`start.bat`**, or run `npm install`, `npm run build`, `npm start`. Open <http://localhost:8787>.
 
-Or from a terminal: `npm install`, `npm run build`, `npm start` (port 8787, override with `PORT`).
-
-> Phones only allow microphone access (needed for the coming voice feature) on HTTPS. Install the
-> free **Tailscale** app on both devices and run `tailscale serve --bg 8787` on the laptop to get a
-> private HTTPS address that also works away from home.
+Without `DATABASE_URL` the data goes to an embedded Postgres (PGlite) in `data/pg`. Delete that folder to start again.
+To test against your own Postgres server instead, set `DATABASE_URL=postgres://user:pass@localhost:5432/khaata`.
 
 ## Put it on the phone's home screen
 
 Open the app in Chrome (Android) or Safari (iPhone), then *Settings -> Put it on the home screen* in
 the app shows the exact steps (Android also gets a one-tap **Install** button). For a full installed
 app the address must be **https** - plain `http://192.168...` over Wi-Fi only creates a shortcut.
-Tailscale (above) gives a free private https address and also works away from home.
+The Vercel address is https.
 
 ## Quick entry (write or speak)
 
@@ -41,7 +35,7 @@ about anything unclear (two people called Ramesh, a person with two loans, an un
 saves nothing until you tap **Save all**. It understands amounts like `5k`, `1.5 lakh`, `paanch
 hazaar`, `५०००`, dates like *kal* (yesterday), and "ne / ko / se" to tell who gave to whom.
 
-* It runs entirely on the laptop (a rule-based parser - no cloud, no model download).
+* The text is understood by a rule-based parser on our own server - no AI service sees it.
 * **Privacy of the spoken words:** keyboard dictation is done by the phone's keyboard, not by this app.
   On Android, install the offline Hindi and English voice typing in Gboard settings
   (*Voice typing -> Offline speech recognition*) so the audio never leaves the phone.
@@ -74,37 +68,39 @@ The readers were written and tested against **synthetic sample files** (see `ser
 `python3 server/test/fixtures/make_fixtures.py`), not real statements. Banks word and lay out their files differently,
 so the first real statement may need a fix. If something is wrong, send a copy with names and numbers blanked out.
 
-## Hosting it online (free tiers)
+## How it is hosted
 
-The app is one Node process with its data in one SQLite file, so it needs a host that keeps a **disk**.
+`vercel.json` builds the web app and sends `/api/*` to `api/index.js`. Vercel and Supabase are both in Mumbai.
+Settings on the Vercel project (production only):
 
-| Option | Fits? |
+| Variable | What it is |
 | --- | --- |
-| Free VM (Google Cloud e2-micro in a US region, Oracle Cloud free tier, Azure B1s for the first 12 months) | **Yes, runs unchanged.** |
-| Vercel / Netlify / Cloudflare Pages | No. They are serverless with no persistent disk. It would need a rewrite onto a hosted database (for example Supabase Postgres). |
+| `DATABASE_URL` | Supabase *transaction pooler* address (port 6543), user `khaata_app` |
+| `SETUP_CODE` | Asked once, when the first PIN is chosen, so a stranger cannot claim the app |
+| `CRON_SECRET` | Lets Vercel's daily job (1:05 am India time) add the interest that fell due |
 
-On a VM: install Node 22.13 or newer, `git clone`, `npm install`, `npm run build`, then run
-`PORT=8787 HOST=127.0.0.1 DATA_DIR=/var/lib/sule-khaata npm start` under `systemd`. Put **Caddy** in front for free
-automatic HTTPS (`yourname.duckdns.org { reverse_proxy 127.0.0.1:8787 }`). HTTPS is needed for the phone's
-"Install app" prompt. Set `BACKUP_DIR` to a second location and copy backups off the machine now and then.
-
-Think about this before putting money records on the internet: the PIN is the only lock, the data sits on someone
-else's machine, and statements contain bank details. Use a long PIN, keep the address private, and keep backups.
-For the most privacy, Tailscale (see above) gives HTTPS to the family's own devices without opening anything publicly.
+* Tables are created and upgraded by the app itself (`server/src/schema.js`), in a `khaata` schema that Supabase's
+  public web API does not serve.
+* Uploads are limited to 4.4 MB by Vercel.
+* Supabase pauses a free project after about a week without use; reopen it from the Supabase dashboard.
 
 ## Backups
 
-* A snapshot is written to `data/backups/` at start-up and every 12 hours (the newest 60 are kept).
-* Set `BACKUP_DIR` to a USB drive or Google Drive folder for a second copy.
-* *Settings -> Download a backup* saves a copy to the phone. To restore, stop the app and replace
-  `data/sule-khaata.db` with a backup file.
+Supabase's free plan makes no backups, so the app does:
+
+* **Every day the app is opened**, the phone keeps a full copy (the last 7 days). If the server cannot be reached, the
+  first screen offers to save that copy as a file. It is not encrypted and is lost if the browser's data is cleared.
+* **Settings -> Download a backup** saves a file. Do this monthly and keep it off the phone.
+* **Settings -> Restore from a backup file** replaces everything with that file (a copy of the current data is
+  downloaded first). It also loads the online data into a PC test copy. The PIN and edit history are not in backups.
+* On a PC, a daily file goes to `data/backups` and to `BACKUP_DIR` if that is set.
 
 ## Development
 
 ```
 npm install
 npm run dev      # API on :8787, web app on :5173 with hot reload
-npm test         # engine, quick-entry parser and API tests
+npm test         # all tests, on the embedded Postgres; set TEST_DATABASE_URL to use a real server
 npm run check-strings -w client   # every text exists in English and Hindi
 ```
 
@@ -114,7 +110,7 @@ npm run check-strings -w client   # every text exists in English and Hindi
 
 ## Security notes
 
-* Everything except `/api/auth/*` requires a session token obtained with the PIN (scrypt-hashed;
-  5 wrong tries lock for a minute). The PIN protects against someone else on the Wi-Fi, not against
-  someone with access to the laptop itself. Do not expose the port to the internet - use Tailscale.
-* Entries are never hard-deleted; all edits are recorded in `audit_log`.
+* Everything except login needs a session obtained with the PIN (6-12 digits, scrypt-hashed). Five wrong tries from
+  one address, or 60 from everywhere, lock login for up to 15 minutes. Phones already logged in are not affected.
+* The PIN is the only lock and the address is public: pick one that is not a birthday or phone number.
+* Entries are never hard-deleted by the app; all edits are recorded in `audit_log`.

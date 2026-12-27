@@ -1,6 +1,6 @@
 # Sule Khaata - design notes
 
-A private, local-first ledger for a family that lends and borrows money informally and keeps
+A private ledger for a family that lends and borrows money informally and keeps
 household accounts. It replaces the paper register and the nightly writing session.
 
 ## Principles
@@ -11,7 +11,7 @@ household accounts. It replaces the paper register and the nightly writing sessi
 3. **Rules are per loan and editable.** Interest rate, simple/compound, how a part payment is
    split, and the penalty are stored on each loan. Changing them only affects future months.
 4. **Nothing is destroyed.** Deleting voids an entry; every change is written to `audit_log`.
-5. **Local only.** One SQLite file on the laptop. No cloud service sees the data.
+5. **Free cloud, copies at home.** Vercel runs the app and Supabase Postgres holds the data; the phone keeps daily copies.
 
 ## How interest and penalty work (defaults - all changeable per loan)
 
