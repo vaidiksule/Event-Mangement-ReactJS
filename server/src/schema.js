@@ -121,4 +121,13 @@ export const MIGRATIONS = [
   ALTER TABLE khaata.sessions ENABLE ROW LEVEL SECURITY;
   ALTER TABLE khaata.login_failures ENABLE ROW LEVEL SECURITY;
   `,
+  // The day a loan was closed, so recalculating it can stop there. Loans closed earlier get it from the history.
+  `
+  ALTER TABLE khaata.loans ADD COLUMN closed_on date;
+  UPDATE khaata.loans l SET closed_on = (
+    SELECT (max(a.ts) AT TIME ZONE 'Asia/Kolkata')::date FROM khaata.audit_log a
+    WHERE a.entity = 'loan' AND a.action = 'update' AND a.entity_id = l.id
+      AND a.detail->'changes'->>'status' = 'closed' AND a.detail->'before'->>'status' = 'active'
+  ) WHERE l.status = 'closed';
+  `,
 ];

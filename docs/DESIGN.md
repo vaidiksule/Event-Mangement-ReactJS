@@ -25,14 +25,16 @@ At the end of every cycle the server posts, automatically and exactly once:
   `daily` basis prorates mid-cycle repayments by days instead.
 * **Penalty** (only when configured) = if the person paid less than the *agreed monthly payment*
   (default: that cycle's interest) during the cycle plus any grace days, the shortfall is charged
-  either as a fixed amount or as a percentage of the shortfall.
+  either as a fixed amount or as a percentage of the shortfall. A payment in the grace days first
+  makes up the shortfall of the month that just ended; only what is left counts for the new month.
 
 A payment is split in the loan's allocation order (default: penalty, then interest, then
 principal). Overpayment is kept as an advance credit and absorbed by the next charge.
 Unpaid interest and penalty simply stay due, which is the "carried forward" of the paper register.
 
 Edited or deleted automatic charges are *locked*: they are never silently recreated.
-"Recalculate" on a loan unlocks them and recomputes from the current terms.
+"Recalculate" on a loan unlocks them and recomputes from the current terms. On a closed loan it
+recomputes only up to the day the loan was closed.
 
 ## Questions to ask your father (each one is a setting, so the answers can be applied later)
 

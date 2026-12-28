@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 import { testDb } from './helpers.js';
 import { createApp } from '../src/app.js';
 import { todayStr, syncLoan } from '../src/ledger.js';
+import { MIGRATIONS } from '../src/schema.js';
 
 const PIN = '654321';
 
@@ -131,4 +132,20 @@ test('odd ids and dates are refused, not crashes', async () => {
     assert.equal((await t.call('POST', '/auth/login')).status, 401);
     assert.equal((await t.call('POST', '/import/parse?mapping=%7Bbad', Buffer.from('x'), { 'content-type': 'application/octet-stream' })).status, 400);
   } finally { await t.close(); }
+});
+
+test('loans closed before the closing day was stored get it from the history', async () => {
+  const db = await testDb();
+  try {
+    await db.run('ALTER TABLE khaata.loans DROP COLUMN closed_on');
+    const person = await db.insert("INSERT INTO khaata.people(name) VALUES('Test Borrower')");
+    const add = (status) => db.insert("INSERT INTO khaata.loans(person_id, direction, start_date, status) VALUES(?, 'lent', '2025-01-05', ?)", person, status);
+    const [closed, unknown, active] = [await add('closed'), await add('closed'), await add('active')];
+    // 20:00 UTC is already the next day in India.
+    await db.run("INSERT INTO khaata.audit_log(ts, action, entity, entity_id, detail) VALUES('2025-03-09T20:00:00Z', 'update', 'loan', ?, ?::jsonb)",
+      closed, JSON.stringify({ before: { status: 'active' }, changes: { status: 'closed' } }));
+    await db.script(MIGRATIONS[1]);
+    const day = async (id) => (await db.get('SELECT closed_on FROM khaata.loans WHERE id = ?', id)).closed_on;
+    assert.deepEqual([await day(closed), await day(unknown), await day(active)], ['2025-03-10', null, null]);
+  } finally { await db.close(); }
 });
