@@ -205,12 +205,15 @@ export function createApp(db, {
     if (!loan) throw new HttpError(404, 'Loan not found');
     if (req.body.status !== undefined && !['active', 'closed'].includes(req.body.status)) throw bad('status must be active or closed');
     const t = parseTerms(req.body, loan);
+    const status = req.body.status ?? loan.status;
+    const closedOn = status === 'active' ? null : loan.status === 'closed' ? loan.closed_on : today();
     await tx(db, async (t0) => {
       await freezeHistory(t0, loan.id); // changing terms never rewrites charges that were already made
       await t0.run(
-        `UPDATE khaata.loans SET ${TERM_COLUMNS.map((c) => `${c} = ?`).join(', ')}, status = ? WHERE id = ?`,
+        `UPDATE khaata.loans SET ${TERM_COLUMNS.map((c) => `${c} = ?`).join(', ')}, status = ?, closed_on = ? WHERE id = ?`,
         ...TERM_COLUMNS.map((c) => t[c]),
-        req.body.status ?? loan.status,
+        status,
+        closedOn,
         loan.id,
       );
       await audit(t0, 'update', 'loan', loan.id, { before: loan, changes: req.body });
@@ -223,8 +226,7 @@ export function createApp(db, {
     const loan = await getLoan(db, req.params.id);
     if (!loan) throw new HttpError(404, 'Loan not found');
     // Unlock edited charges so they are recomputed from the loan's current terms.
-    await db.run('UPDATE khaata.entries SET locked = false WHERE loan_id = ? AND system', loan.id);
-    await syncLoan(db, loan.id, today());
+    await syncLoan(db, loan.id, today(), { recalculate: true });
     await audit(db, 'recalculate', 'loan', loan.id);
     res.json(await loanDetail(db, await getLoan(db, loan.id), today()));
   });

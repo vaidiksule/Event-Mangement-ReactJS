@@ -167,3 +167,26 @@ test('voided entries are ignored', () => {
   const es = [entry('2025-01-05', 'disbursement', 100000), entry('2025-01-06', 'payment', 5000, { voided: 1 })];
   assert.equal(replay(loan, es).state.principal, R(100000));
 });
+
+test('a payment in the grace days counts for one month only', () => {
+  const loan = baseLoan({ expected_monthly: R(3000), penalty_type: 'fixed', penalty_value: R(200), grace_days: 5 });
+  const lent = entry('2025-01-05', 'disbursement', 100000);
+  const penalties = (...payments) => computeClose(loan, [lent, ...payments], '2025-03-10').filter((c) => c.kind === 'penalty').map((c) => c.period_key);
+
+  // 3000 on 8 Feb settles the month that ended on 5 Feb, so the month ending 5 Mar was missed.
+  assert.deepEqual(penalties(entry('2025-02-08', 'payment', 3000)), ['2025-03']);
+  // What is left after settling the earlier month counts for the new one.
+  assert.deepEqual(penalties(entry('2025-02-08', 'payment', 6000)), []);
+  assert.deepEqual(penalties(entry('2025-02-08', 'payment', 4000), entry('2025-02-25', 'payment', 2000)), []);
+  // The earlier month was already paid in full, so all of it counts for the new month.
+  assert.deepEqual(penalties(entry('2025-01-25', 'payment', 3000), entry('2025-02-08', 'payment', 3000)), []);
+});
+
+test('grace-day payments are shared out the same way when earlier penalties already exist', () => {
+  const loan = baseLoan({ expected_monthly: R(3000), penalty_type: 'percent', penalty_value: 10, grace_days: 5 });
+  const es = [entry('2025-01-05', 'disbursement', 100000), entry('2025-02-08', 'payment', 2000)];
+  const first = computeClose(loan, es, '2025-02-10').map((c, i) => ({ ...c, id: 500 + i }));
+  assert.equal(first.find((c) => c.kind === 'penalty').amount, R(100)); // 10% of the 1000 still short
+  const next = computeClose(loan, [...es, ...first], '2025-03-10');
+  assert.equal(next.find((c) => c.kind === 'penalty').amount, R(300)); // nothing left over for the second month
+});

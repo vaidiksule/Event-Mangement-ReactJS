@@ -8,7 +8,7 @@ const FORMAT = 'sule-khaata-backup';
 const TABLES = {
   people: ['id', 'name', 'phone', 'notes', 'archived', 'created_at'],
   loans: ['id', 'person_id', 'direction', 'start_date', 'rate_percent', 'rate_period', 'interest_type', 'interest_basis', 'expected_monthly',
-    'penalty_type', 'penalty_value', 'allocation', 'grace_days', 'status', 'notes', 'created_at'],
+    'penalty_type', 'penalty_value', 'allocation', 'grace_days', 'status', 'closed_on', 'notes', 'created_at'],
   entries: ['id', 'loan_id', 'person_id', 'date', 'kind', 'amount', 'category', 'note', 'source', 'period_key', 'system', 'locked', 'voided', 'created_at', 'updated_at'],
   imports: ['id', 'filename', 'account', 'format', 'row_count', 'saved_count', 'created_at'],
   imported_txns: ['fingerprint', 'import_id', 'entry_id', 'loan_id', 'txn_date', 'amount', 'direction', 'description', 'action', 'created_at'],

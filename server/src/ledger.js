@@ -40,10 +40,14 @@ export const insertEntry = (db, e) =>
     e.source ?? 'manual', e.period_key ?? null, !!e.system, !!e.locked,
   );
 
-/** What has to change so a loan's automatic charges match its terms and entries. */
-function planSync(loan, all, asOf) {
+/**
+ * What has to change so a loan's automatic charges match its terms and entries.
+ * A closed loan is settled history: only an explicit recalculation touches it.
+ */
+function planSync(loan, all, asOf, { recalculate = false } = {}) {
+  if (loan.status === 'closed' && !recalculate) return { insert: [], update: [], remove: [] };
   const base = all.filter((e) => !(e.system && !e.locked));
-  const wanted = loan.status === 'closed' ? [] : computeClose(loan, base, asOf);
+  const wanted = computeClose(loan, base, asOf);
   const current = all.filter((e) => e.system && !e.locked && !e.voided);
   const keyOf = (e) => `${e.kind}:${e.period_key}`;
   const currentByKey = new Map(current.map((e) => [keyOf(e), e]));
@@ -62,16 +66,23 @@ const nothingToDo = (p) => !p.insert.length && !p.update.length && !p.remove.len
  * Bring a loan's automatic interest / penalty entries in line with its terms and entries.
  * Charges the user edited or removed (locked) are left alone; the rest are recomputed, so a
  * back-dated payment correctly changes later charges. Safe to call as often as you like.
+ * With `recalculate`, edited and removed charges are unlocked first and computed again too.
  */
-export async function syncLoan(db, loanId, asOf = todayStr()) {
+export async function syncLoan(db, loanId, asOf = todayStr(), { recalculate = false } = {}) {
   await tx(db, async (t) => {
     // The row lock makes two devices opening the same loan take turns, so nothing is charged twice.
     const loan = await t.get('SELECT * FROM khaata.loans WHERE id = ? FOR UPDATE', loanId);
     if (!loan) return;
-    const plan = planSync(loan, await loanEntries(t, loanId), asOf);
+    const closed = loan.status === 'closed';
+    if (recalculate) {
+      if (closed && !loan.closed_on) return; // no closing day to charge up to, so keep what is there
+      await t.run('UPDATE khaata.entries SET locked = false WHERE loan_id = ? AND system', loanId);
+    }
+    const plan = planSync(loan, await loanEntries(t, loanId), asOf, { recalculate });
     for (const e of plan.remove) await t.run('UPDATE khaata.entries SET voided = true, updated_at = now() WHERE id = ?', e.id);
     for (const e of plan.update) await t.run('UPDATE khaata.entries SET amount = ?, date = ?, updated_at = now() WHERE id = ?', e.amount, e.date, e.id);
     for (const e of plan.insert) await insertEntry(t, e);
+    if (recalculate && closed) await freezeHistory(t, loanId);
   });
 }
 

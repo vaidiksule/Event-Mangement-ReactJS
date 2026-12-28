@@ -183,3 +183,42 @@ test('quick entry: parse free text, then commit the confirmed drafts in one go',
     assert.equal((await t.call('POST', '/parse', { text: '   ' })).status, 400);
   } finally { await t.close(); }
 });
+
+test('recalculating a closed loan keeps its charges, up to the day it was closed', async () => {
+  const t = await boot('2025-03-10');
+  try {
+    t.setToken((await t.call('POST', '/auth/setup', { pin: '654321' })).body.token);
+    const person = (await t.call('POST', '/people', { name: 'Test Borrower' })).body;
+    const { id } = (await t.call('POST', '/loans', {
+      person_id: person.id, direction: 'lent', start_date: '2025-01-05', amount: R(100000), rate_percent: 3,
+      expected_monthly: R(3000), penalty_type: 'fixed', penalty_value: R(200), grace_days: 5,
+    })).body;
+    const get = async () => (await t.call('GET', `/loans/${id}`)).body;
+    const recalculate = async () => (await t.call('POST', `/loans/${id}/recalculate`)).body;
+    const closed = (await t.call('PATCH', `/loans/${id}`, { status: 'closed' })).body;
+    assert.equal(closed.closed_on, '2025-03-10');
+    assert.equal(closed.summary.interestDue, R(6000));
+    assert.equal(closed.summary.penaltyDue, R(400));
+
+    // Months later: nothing is lost, and nothing is charged for the time after closing.
+    t.clock.today = '2025-08-20';
+    assert.deepEqual((await recalculate()).summary, closed.summary);
+    assert.deepEqual((await get()).summary, closed.summary); // and it stays that way when opened again
+
+    // An edited charge is still reset by Recalculate, as on an active loan.
+    const interest = closed.rows.find((r) => r.kind === 'interest');
+    await t.call('PATCH', `/entries/${(await get()).rows.find((r) => r.kind === 'interest').id}`, { amount: R(1) });
+    assert.equal((await get()).summary.interestDue, R(3001));
+    assert.equal((await recalculate()).rows.find((r) => r.kind === 'interest').amount, interest.amount);
+
+    // Saving terms on a closed loan does not move its closing day; reopening clears it.
+    assert.equal((await t.call('PATCH', `/loans/${id}`, { notes: 'x' })).body.closed_on, '2025-03-10');
+    assert.equal((await t.call('PATCH', `/loans/${id}`, { status: 'active' })).body.closed_on, null);
+
+    // A closed loan with no known closing day (an old backup) is left exactly as it is.
+    await t.call('PATCH', `/loans/${id}`, { status: 'closed' });
+    await t.db.run('UPDATE khaata.loans SET closed_on = NULL WHERE id = ?', id);
+    const before = await get();
+    assert.deepEqual((await recalculate()).summary, before.summary);
+  } finally { await t.close(); }
+});

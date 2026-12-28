@@ -180,9 +180,16 @@ export function interestBasis(loan, entries, start, end) {
  *              (plus unpaid interest if the loan is 'compound').
  *   penalty  = (agreed monthly amount - paid during the cycle) when that is positive,
  *              as a fixed amount or a percentage of the shortfall, after any grace days.
+ *              A payment in the grace days first makes up what the finished cycle was short of;
+ *              only the rest counts for the next cycle, so no rupee is counted twice.
+ *
+ * A closed loan is charged up to the day it was closed, and not at all if that day is unknown.
  */
 export function computeClose(loan, entries, asOf) {
-  if (loan.status === 'closed') return [];
+  if (loan.status === 'closed') {
+    if (!loan.closed_on) return [];
+    if (loan.closed_on < asOf) asOf = loan.closed_on;
+  }
   const live = entries.filter((e) => !e.voided);
   if (!live.some((e) => e.kind === 'disbursement')) return [];
 
@@ -194,6 +201,8 @@ export function computeClose(loan, entries, asOf) {
   const rate = monthlyRate(loan);
   const grace = Math.max(0, Number(loan.grace_days) || 0);
   const wantsPenalty = loan.penalty_type === 'fixed' || loan.penalty_type === 'percent';
+  const payments = sortEntries(live.filter((e) => e.kind === 'payment'));
+  const usedInGrace = new Map(); // payment -> paise already counted for an earlier cycle
   let tempId = 1e12;
 
   const push = (e) => {
@@ -220,11 +229,22 @@ export function computeClose(loan, entries, asOf) {
     }
 
     const penaltyDate = addDays(end, grace);
-    if (wantsPenalty && penaltyDate <= asOf && !find('penalty', key) && !suppressed.has(`penalty:${key}`)) {
-      const paid = working
-        .filter((x) => x.kind === 'payment' && x.date > start && x.date <= penaltyDate)
-        .reduce((sum, x) => sum + x.amount, 0);
-      const expected = loan.expected_monthly ?? (interest ? interest.amount : 0);
+    if (!wantsPenalty || penaltyDate > asOf) continue;
+    // Worked out even when this cycle's penalty already exists, because it decides what is left for the next one.
+    const expected = loan.expected_monthly ?? (interest ? interest.amount : 0);
+    let paid = 0;
+    for (const p of payments) {
+      if (p.date <= start || p.date > penaltyDate) continue;
+      const left = p.amount - (usedInGrace.get(p) ?? 0);
+      if (p.date <= end) {
+        paid += left;
+      } else {
+        const take = Math.min(left, Math.max(0, expected - paid));
+        paid += take;
+        usedInGrace.set(p, (usedInGrace.get(p) ?? 0) + take);
+      }
+    }
+    if (!find('penalty', key) && !suppressed.has(`penalty:${key}`)) {
       const shortfall = Math.max(0, expected - paid);
       const owedAtEnd = totalOwed(replay(loan, working.filter((x) => x.date <= penaltyDate)).state);
       if (shortfall > 0 && owedAtEnd > 0) {
